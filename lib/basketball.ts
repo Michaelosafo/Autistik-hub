@@ -1,0 +1,215 @@
+/**
+ * Independent NBA value/disagreement scanner.
+ * Fixtures + recent results/statistics: API-Basketball (API-Sports).
+ * Prices: The Odds API. Only five bookmaker feeds are compared per fixture.
+ */
+const API_BASE = "https://v1.basketball.api-sports.io";
+const ODDS_BASE = "https://api.the-odds-api.com/v4";
+const cache = new Map<string, { until: number; value: any }>();
+const ttl = 15 * 60_000;
+const seasonFor = (date = new Date()) => {
+  const year = date.getUTCFullYear();
+  return date.getUTCMonth() >= 8 ? year + "-" + (year + 1) : (year - 1) + "-" + year;
+};
+const clean = (s: string) => String(s || "").toLowerCase().normalize("NFKD")
+  .replace(/[\u0300-\u036f]/g, "").replace(/\b(basketball|club|team)\b/g, " ")
+  .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+
+async function basketballApi(path: string) {
+  const key = process.env.API_BASKETBALL_KEY;
+  if (!key) throw new Error("Add API_BASKETBALL_KEY to Vercel Production (API-Basketball / API-Sports).");
+  const hit = cache.get("basketball:" + path);
+  if (hit && hit.until > Date.now()) return hit.value;
+  const response = await fetch(API_BASE + path, {
+    headers: { "x-apisports-key": key, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000)
+  });
+  const data: any = await response.json().catch(() => ({}));
+  if (!response.ok || (Array.isArray(data?.errors) && data.errors.length)) {
+    const detail = Array.isArray(data?.errors) ? JSON.stringify(data.errors) : data?.message || response.statusText;
+    throw new Error("API-Basketball (" + response.status + "): " + String(detail).slice(0, 180));
+  }
+  cache.set("basketball:" + path, { until: Date.now() + ttl, value: data });
+  return data;
+}
+async function oddsApi() {
+  const key = process.env.THE_ODDS_API_KEY;
+  if (!key) throw new Error("Add THE_ODDS_API_KEY to Vercel Production for NBA bookmaker odds.");
+  const path = "/sports/basketball_nba/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=decimal";
+  const hit = cache.get("nba-odds");
+  if (hit && hit.until > Date.now()) return hit.value;
+  const url = new URL(ODDS_BASE + path);
+  url.searchParams.set("apiKey", key);
+  const response = await fetch(url.toString(), { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("The Odds API (" + response.status + "): " + String(data?.message || data?.error || response.statusText).slice(0, 180));
+  const result = { events: Array.isArray(data) ? data : [], remaining: response.headers.get("x-requests-remaining"), used: response.headers.get("x-requests-used") };
+  cache.set("nba-odds", { until: Date.now() + 30_000, value: result });
+  return result;
+}
+function normalCdf(z: number) {
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.sqrt(2);
+  const t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return Math.max(0.001, Math.min(0.999, 0.5 * (1 + sign * erf)));
+}
+function gamePoints(game: any, teamId: number) {
+  const homeId = Number(game?.teams?.home?.id), awayId = Number(game?.teams?.away?.id);
+  const home = Number(game?.scores?.home?.total), away = Number(game?.scores?.away?.total);
+  if (!Number.isFinite(home) || !Number.isFinite(away)) return null;
+  if (homeId === teamId) return { scored: home, allowed: away };
+  if (awayId === teamId) return { scored: away, allowed: home };
+  return null;
+}
+async function recentTeamGames(teamId: number, season: string) {
+  const data = await basketballApi("/games?team=" + teamId + "&season=" + encodeURIComponent(season) + "&last=5");
+  return (Array.isArray(data?.response) ? data.response : [])
+    .filter((g: any) => ["FT", "AOT"].includes(String(g?.status?.short || "").toUpperCase()))
+    .map((g: any) => gamePoints(g, teamId)).filter(Boolean).slice(0, 5) as {scored:number;allowed:number}[];
+}
+function average(values: number[]) { return values.length ? values.reduce((a,b)=>a+b,0)/values.length : 0; }
+async function modelFixture(fixture: any, season: string) {
+  const homeId = Number(fixture?.teams?.home?.id), awayId = Number(fixture?.teams?.away?.id);
+  if (!homeId || !awayId) throw new Error("Fixture is missing team IDs.");
+  const [homeGames, awayGames] = await Promise.all([recentTeamGames(homeId, season), recentTeamGames(awayId, season)]);
+  if (homeGames.length < 3 || awayGames.length < 3) throw new Error("Not enough recent completed games to rate both teams (need at least 3 each).");
+  const homePF = average(homeGames.map(x=>x.scored)), homePA = average(homeGames.map(x=>x.allowed));
+  const awayPF = average(awayGames.map(x=>x.scored)), awayPA = average(awayGames.map(x=>x.allowed));
+  const expectedHome = (homePF + awayPA) / 2 + 2.2;
+  const expectedAway = (awayPF + homePA) / 2;
+  const margin = expectedHome - expectedAway, total = expectedHome + expectedAway;
+  return {
+    expectedHome: +expectedHome.toFixed(1), expectedAway: +expectedAway.toFixed(1),
+    expectedMargin: +margin.toFixed(1), expectedTotal: +total.toFixed(1),
+    homeWin: normalCdf(margin / 13.5) * 100,
+    awayWin: (1 - normalCdf(margin / 13.5)) * 100,
+    homeGames: homeGames.length, awayGames: awayGames.length,
+    homeForm: homeGames.map(x=>x.scored+"-"+x.allowed),
+    awayForm: awayGames.map(x=>x.scored+"-"+x.allowed)
+  };
+}
+function fixtureMatch(event: any, fixture: any) {
+  return clean(event.home_team) === clean(fixture.teams.home.name) &&
+    clean(event.away_team) === clean(fixture.teams.away.name);
+}
+function impliedProbability(price: number) { return 100 / price; }
+
+export async function getBasketballStatus() {
+  return {
+    basketballKeyConfigured: !!process.env.API_BASKETBALL_KEY,
+    oddsKeyConfigured: !!process.env.THE_ODDS_API_KEY,
+    fixtureProvider: "API-Basketball (API-Sports)",
+    statisticsProvider: "API-Basketball recent game results",
+    oddsProvider: "The Odds API · NBA",
+    sportKey: "basketball_nba"
+  };
+}
+
+export async function scanBasketball() {
+  const season = seasonFor();
+  const now = new Date();
+  const fixtures: any[] = [];
+  const errors: string[] = [];
+  // Fetch today's and the next six days. API-Sports free quotas are limited,
+  // so the date-level response is cached and no per-fixture calls are made here.
+  for (let offset = 0; offset < 7; offset++) {
+    const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset));
+    const date = day.toISOString().slice(0,10);
+    try {
+      const data = await basketballApi("/games?date=" + date + "&league=12&season=" + encodeURIComponent(season));
+      for (const game of Array.isArray(data?.response) ? data.response : []) {
+        const status = String(game?.status?.short || "").toUpperCase();
+        const kickoff = Date.parse(String(game?.date?.start || game?.date || ""));
+        if (!Number.isFinite(kickoff) || kickoff <= Date.now() || !["NS", "TBD", ""].includes(status)) continue;
+        if (!game?.teams?.home?.name || !game?.teams?.away?.name) continue;
+        fixtures.push(game);
+      }
+    } catch (error) { errors.push(date + ": " + (error instanceof Error ? error.message : String(error))); }
+  }
+  const odds = await oddsApi();
+  const events = odds.events.filter((e: any) => Date.parse(e.commence_time) > Date.now());
+  const rows: any[] = [], diagnostics: any[] = [];
+  const used = new Set<string>();
+  for (const fixture of fixtures) {
+    const home = String(fixture.teams.home.name), away = String(fixture.teams.away.name);
+    const date = String(fixture.date?.start || fixture.date || "");
+    const diagnostic: any = { fixture: home + " vs " + away, statsError: null, oddsMatched: false, bookmakers: [] };
+    try {
+      const model = await modelFixture(fixture, season);
+      const event = events.find((e: any) => fixtureMatch(e, fixture));
+      if (!event) {
+        diagnostic.stats = "Recent form calculated";
+        diagnostic.oddsError = "No exact matching NBA event returned by The Odds API.";
+        diagnostics.push(diagnostic);
+        continue;
+      }
+      diagnostic.oddsMatched = true;
+      // Cap to five distinct bookmaker sources to keep the comparison consistent.
+      const books = (Array.isArray(event.bookmakers) ? event.bookmakers : []).slice(0, 5);
+      diagnostic.bookmakers = books.map((b: any)=>b.title || b.key);
+      const candidates: any[] = [];
+      for (const book of books) {
+        for (const market of book.markets || []) {
+          const outcomes = (market.outcomes || []).filter((o: any)=>Number.isFinite(Number(o.price)) && Number(o.price)>1);
+          if (outcomes.length < 2) continue;
+          const overround = outcomes.reduce((sum: number,o: any)=>sum+100/Number(o.price),0);
+          for (const outcome of outcomes) {
+            const price = Number(outcome.price);
+            let probability: number | null = null, selection = String(outcome.name || ""), line: number | null = null;
+            if (market.key === "h2h") {
+              if (clean(selection) === clean(home)) probability = model.homeWin;
+              else if (clean(selection) === clean(away)) probability = model.awayWin;
+            } else if (market.key === "spreads") {
+              line = Number(outcome.point);
+              if (!Number.isFinite(line)) continue;
+              const isHome = clean(selection) === clean(home);
+              const isAway = clean(selection) === clean(away);
+              if (!isHome && !isAway) continue;
+              probability = isHome
+                ? normalCdf((model.expectedMargin + line) / 13.5) * 100
+                : normalCdf((-model.expectedMargin + line) / 13.5) * 100;
+              selection = selection + " " + (line > 0 ? "+" : "") + line;
+            } else if (market.key === "totals") {
+              line = Number(outcome.point);
+              if (!Number.isFinite(line)) continue;
+              if (/^over$/i.test(selection)) probability = normalCdf((model.expectedTotal-line)/22)*100;
+              else if (/^under$/i.test(selection)) probability = (1-normalCdf((model.expectedTotal-line)/22))*100;
+              selection = selection + " " + line;
+            }
+            if (probability == null) continue;
+            const noVig = (100 / price) / overround * 100;
+            const gap = Math.abs(probability - noVig);
+            candidates.push({
+              fixtureId: String(fixture.id), date, home, away, selection, market: market.key,
+              bookmaker: String(book.title || book.key || "Bookmaker"), odds: price,
+              modelProbability: +probability.toFixed(1), bookmakerProbability: +noVig.toFixed(1),
+              disagreement: +gap.toFixed(1), expectedHome: model.expectedHome, expectedAway: model.expectedAway,
+              expectedTotal: model.expectedTotal, homeForm: model.homeForm, awayForm: model.awayForm,
+              bookmakersCompared: books.length
+            });
+          }
+        }
+      }
+      candidates.sort((a,b)=>b.disagreement-a.disagreement);
+      const best = candidates[0];
+      if (best && best.disagreement >= 40 && !used.has(String(fixture.id))) {
+        used.add(String(fixture.id));
+        rows.push({ ...best, id: String(fixture.id) });
+      }
+      diagnostic.stats = "Recent 5-game points scored/allowed model";
+      diagnostic.bestDisagreement = best?.disagreement ?? null;
+      diagnostic.qualifies = !!best && best.disagreement >= 40;
+      diagnostics.push(diagnostic);
+    } catch (error) {
+      diagnostic.statsError = error instanceof Error ? error.message : String(error);
+      diagnostics.push(diagnostic);
+    }
+  }
+  rows.sort((a,b)=>b.disagreement-a.disagreement);
+  return {
+    rows, diagnostics, fixturesFound: fixtures.length, oddsEvents: events.length,
+    season, errors, providers: { fixtures: "API-Basketball (API-Sports)", statistics: "Recent 5 completed games · points for/against", odds: "The Odds API · up to five bookmakers" }
+  };
+}
