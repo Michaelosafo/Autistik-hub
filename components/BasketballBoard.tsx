@@ -52,19 +52,19 @@ export default function BasketballBoard() {
     <section className="card stack" style={{ border: "2px solid var(--teal)", padding: 14 }}>
       <div className="stack" style={{ gap: 4 }}>
         <b>🏀 BASKETBALL · NBA ONLY</b>
-        <small className="muted">Fixtures/statistics: API-Basketball (API-Sports) · Odds: The Odds API · up to five bookmakers</small>
+        <small className="muted">Fixtures/statistics: API-Basketball (API-Sports) · Odds: HoopsAPI · up to five bookmakers</small>
         <small className="muted">One strongest disagreement selection per match. Only 40%+ disagreement is displayed.</small>
       </div>
       <div className="notice stack" style={{ gap: 5 }}>
         <b>Provider connection</b>
         <small className="muted">Basketball statistics key: {status?.basketballKeyConfigured ? "configured" : "not configured"}</small>
-        <small className="muted">The Odds API key: {status?.oddsKeyConfigured ? "configured" : "not configured"}</small>
-        <small className="muted">NBA feed: basketball_nba</small>
+        <small className="muted">HoopsAPI key: {status?.oddsKeyConfigured ? "configured" : "not configured"}</small>
+        <small className="muted">NBA odds feed: HoopsAPI · moneyline, spread and totals</small>
       </div>
       <button className="btn primary" type="button" disabled={busy} onClick={() => void scan()}>
         {busy ? "Scanning NBA fixtures and odds…" : "Scan upcoming NBA matches"}
       </button>
-      {busy && <small className="muted">Checking the next seven days, recent team results and bookmaker markets. The free statistics API has a daily request limit.</small>}
+      {busy && <small className="muted">Checking the next seven days, recent team results and HoopsAPI bookmaker markets. Odds are cached for 10 minutes to conserve API requests.</small>}
       {lastUpdated && <small className="muted">Last scan: {lastUpdated} · Ghana time · {rows.length} qualifying matches</small>}
       {error && <div className="notice warn">{error}</div>}
       <div className="stack" style={{ gap: 8 }}>
