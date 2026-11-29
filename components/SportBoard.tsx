@@ -603,7 +603,6 @@ export default function SportBoard() {
                 <small className="muted">Ranked by model win probability, expected value and odds edge. One selection per team. Fewer than 25 appear when fewer distinct teams have usable, model-supported odds.</small>
                 {topPicks.length ? renderRows(topPicks) : <small className="muted">No model-supported bookmaker prices are available for this date yet.</small>}
               </section>
-    </section>
             </div>
           );
         })()}
