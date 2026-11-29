@@ -16,7 +16,7 @@ const clean = (s: string) => String(s || "").toLowerCase().normalize("NFKD")
   .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 
 async function basketballApi(path: string) {
-  const key = process.env.API_BASKETBALL_KEY;
+  const key = process.env.API_BASKETBALL_KEY || process.env.APIFOOTBALL_KEY;
   if (!key) throw new Error("Add API_BASKETBALL_KEY to Vercel Production (API-Basketball / API-Sports).");
   const hit = cache.get("basketball:" + path);
   if (hit && hit.until > Date.now()) return hit.value;
@@ -98,7 +98,7 @@ function impliedProbability(price: number) { return 100 / price; }
 
 export async function getBasketballStatus() {
   return {
-    basketballKeyConfigured: !!process.env.API_BASKETBALL_KEY,
+    basketballKeyConfigured: !!(process.env.API_BASKETBALL_KEY || process.env.APIFOOTBALL_KEY),
     oddsKeyConfigured: !!process.env.THE_ODDS_API_KEY,
     fixtureProvider: "API-Basketball (API-Sports)",
     statisticsProvider: "API-Basketball recent game results",
