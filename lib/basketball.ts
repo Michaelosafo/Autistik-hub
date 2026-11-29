@@ -118,7 +118,7 @@ export async function scanBasketball() {
     const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset));
     const date = day.toISOString().slice(0,10);
     try {
-      const data = await basketballApi("/games?date=" + date + "&league=12&season=" + encodeURIComponent(season));
+      const data = await basketballApi("/games?date=" + date + "&league=12&season=" + encodeURIComponent(season) + "&timezone=Africa%2FAccra");
       for (const game of Array.isArray(data?.response) ? data.response : []) {
         const status = String(game?.status?.short || "").toUpperCase();
         const kickoff = Date.parse(String(game?.date?.start || game?.date || ""));
@@ -135,7 +135,7 @@ export async function scanBasketball() {
   for (const fixture of fixtures) {
     const home = String(fixture.teams.home.name), away = String(fixture.teams.away.name);
     const date = String(fixture.date?.start || fixture.date || "");
-    const diagnostic: any = { fixture: home + " vs " + away, statsError: null, oddsMatched: false, bookmakers: [] };
+    const diagnostic: any = { fixture: home + " vs " + away, date, statsError: null, oddsMatched: false, bookmakers: [] };
     try {
       const model = await modelFixture(fixture, season);
       const event = events.find((e: any) => fixtureMatch(e, fixture));
@@ -209,7 +209,7 @@ export async function scanBasketball() {
   }
   rows.sort((a,b)=>b.disagreement-a.disagreement);
   return {
-    rows, diagnostics, fixturesFound: fixtures.length, oddsEvents: events.length,
+    rows, diagnostics, fixtures: diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "40%+ pick found" : "No pick reached 40% disagreement") })), fixturesFound: fixtures.length, oddsEvents: events.length,
     season, errors, providers: { fixtures: "API-Basketball (API-Sports)", statistics: "Recent 5 completed games · points for/against", odds: "The Odds API · up to five bookmakers" }
   };
 }
