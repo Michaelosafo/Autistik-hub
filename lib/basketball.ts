@@ -13,7 +13,7 @@ const seasonFor = (date = new Date()) => {
 };
 const clean = (s: string) => String(s || "").toLowerCase().normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "").replace(/\b(basketball|club|team)\b/g, " ")
-  .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  .replace(/\blos angeles\b/g, "la").replace(/\bnew york\b/g, "new york").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 
 async function basketballApi(path: string) {
   const key = process.env.API_BASKETBALL_KEY || process.env.APIFOOTBALL_KEY;
@@ -47,9 +47,12 @@ async function oddsApi() {
   if (!response.ok) {
     throw new Error("HoopsAPI (" + response.status + "): " + String(data?.message || data?.error || response.statusText).slice(0, 180));
   }
-  // Convert HoopsAPI's normalized period/bookmaker schema into the scanner's
-  // common market shape. HoopsAPI refreshes its bookmaker prices every 10 min.
-  const events = (Array.isArray(data?.games) ? data.games : []).map((game: any) => {
+  if (!Array.isArray(data?.games)) {
+    throw new Error("HoopsAPI returned an unexpected response. Expected a games array from /api/v1/games?competition=NBA.");
+  }
+  // HoopsAPI documents periods.ft with moneyline, spread and total markets.
+  // Normalize those into the scanner's shared market representation.
+  const events = data.games.map((game: any) => {
     const fullGame = game?.periods?.ft || {};
     const bookmakers = Object.entries(fullGame).map(([key, markets]: [string, any]) => {
       const outcomes: any[] = [];
@@ -58,12 +61,12 @@ async function oddsApi() {
         outcomes.push({ name: game.home, price: Number(moneyline.home) });
         outcomes.push({ name: game.away, price: Number(moneyline.away) });
       }
-      const spread = markets?.spread;
+      const spread = markets?.spread || markets?.handicap;
       if (spread && Number.isFinite(Number(spread.line)) && Number(spread.home) > 1 && Number(spread.away) > 1) {
         outcomes.push({ name: game.home, price: Number(spread.home), point: Number(spread.line) });
         outcomes.push({ name: game.away, price: Number(spread.away), point: -Number(spread.line) });
       }
-      const total = markets?.total;
+      const total = markets?.total || markets?.over_under;
       if (total && Number.isFinite(Number(total.line)) && Number(total.over) > 1 && Number(total.under) > 1) {
         outcomes.push({ name: "Over", price: Number(total.over), point: Number(total.line) });
         outcomes.push({ name: "Under", price: Number(total.under), point: Number(total.line) });
@@ -232,13 +235,13 @@ export async function scanBasketball() {
       }
       candidates.sort((a,b)=>b.disagreement-a.disagreement);
       const best = candidates[0];
-      if (best && best.disagreement >= 40 && !used.has(String(fixture.id))) {
+      if (best && best.disagreement > 40 && !used.has(String(fixture.id))) {
         used.add(String(fixture.id));
         rows.push({ ...best, id: String(fixture.id) });
       }
       diagnostic.stats = "Recent 5-game points scored/allowed model";
       diagnostic.bestDisagreement = best?.disagreement ?? null;
-      diagnostic.qualifies = !!best && best.disagreement >= 40;
+      diagnostic.qualifies = !!best && best.disagreement > 40;
       diagnostics.push(diagnostic);
     } catch (error) {
       diagnostic.statsError = error instanceof Error ? error.message : String(error);
@@ -247,7 +250,7 @@ export async function scanBasketball() {
   }
   rows.sort((a,b)=>b.disagreement-a.disagreement);
   return {
-    rows, diagnostics, fixtures: diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "40%+ pick found" : "No pick reached 40% disagreement") })), fixturesFound: fixtures.length, oddsEvents: events.length,
+    rows, diagnostics, fixtures: diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "Above 40% pick found" : "No pick reached 40% disagreement") })), fixturesFound: fixtures.length, oddsEvents: events.length,
     season, errors, providers: { fixtures: "API-Basketball (API-Sports)", statistics: "Recent 5 completed games · points for/against", odds: "HoopsAPI · up to five bookmakers" }
   };
 }
