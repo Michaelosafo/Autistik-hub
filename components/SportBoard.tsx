@@ -548,12 +548,6 @@ export default function SportBoard() {
             if (!previous || candidate.gapPoints > previous.gapPoints) counterByFixture.set(fixtureKey, candidate);
           }
           const strongestCounterRows = [...counterByFixture.values()].sort((a: any, b: any) => b.gapPoints - a.gapPoints);
-          const disagreementBands: Record<string, (row: any) => boolean> = {
-            under20: (row: any) => row.gapPoints < 20,
-            "20to30": (row: any) => row.gapPoints >= 20 && row.gapPoints < 30,
-            "30to40": (row: any) => row.gapPoints >= 30 && row.gapPoints < 40,
-            "40plus": (row: any) => row.gapPoints >= 40,
-          };
           const visibleCounterRows = strongestCounterRows.filter((row: any) => Number(row.gapPoints) >= 40);
           const renderRows = (rows: any[]) => rows.map((row: any, index: number) => {
             const positive = Number(row.ev) > 0;
