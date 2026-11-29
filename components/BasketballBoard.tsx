@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Row = {
+  id: string; date: string; home: string; away: string; selection: string; market: string;
+  bookmaker: string; odds: number; modelProbability: number; bookmakerProbability: number;
+  disagreement: number; expectedHome: number; expectedAway: number; expectedTotal: number;
+  homeForm: string[]; awayForm: string[]; bookmakersCompared: number;
+};
+
+export default function BasketballBoard() {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [diagnostics, setDiagnostics] = useState<any[]>([]);
+  const [providers, setProviders] = useState<any>(null);
+  const [status, setStatus] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState("");
+
+  async function post(action: string) {
+    const response = await fetch("/api/admin/basketball", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.error) throw new Error(data.error || "Request failed (" + response.status + ").");
+    return data;
+  }
+  async function scan() {
+    setBusy(true); setError("");
+    try {
+      const data = await post("scan");
+      setRows(Array.isArray(data.rows) ? data.rows : []);
+      setDiagnostics(Array.isArray(data.diagnostics) ? data.diagnostics : []);
+      setProviders(data.providers || null);
+      setLastUpdated(new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" }));
+      if (!(data.rows || []).length) {
+        setError(data.fixturesFound
+          ? "NBA fixtures were checked, but none reached the 40% disagreement threshold with a matched odds price and enough recent statistics."
+          : "No upcoming NBA fixtures were returned for the current season.");
+      }
+      if (Array.isArray(data.errors) && data.errors.length) setError((data.errors.slice(0, 2)).join(" · "));
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { post("status").then(setStatus).catch(e => setError(e.message)); }, []);
+
+  return (
+    <section className="card stack" style={{ border: "2px solid var(--teal)", padding: 14 }}>
+      <div className="stack" style={{ gap: 4 }}>
+        <b>🏀 BASKETBALL · NBA ONLY</b>
+        <small className="muted">Fixtures/statistics: API-Basketball (API-Sports) · Odds: The Odds API · up to five bookmakers</small>
+        <small className="muted">One strongest disagreement selection per match. Only 40%+ disagreement is displayed.</small>
+      </div>
+      <div className="notice stack" style={{ gap: 5 }}>
+        <b>Provider connection</b>
+        <small className="muted">Basketball statistics key: {status?.basketballKeyConfigured ? "configured" : "not configured"}</small>
+        <small className="muted">The Odds API key: {status?.oddsKeyConfigured ? "configured" : "not configured"}</small>
+        <small className="muted">NBA feed: basketball_nba</small>
+      </div>
+      <button className="btn primary" type="button" disabled={busy} onClick={() => void scan()}>
+        {busy ? "Scanning NBA fixtures and odds…" : "Scan upcoming NBA matches"}
+      </button>
+      {busy && <small className="muted">Checking the next seven days, recent team results and bookmaker markets. The free statistics API has a daily request limit.</small>}
+      {lastUpdated && <small className="muted">Last scan: {lastUpdated} · Ghana time · {rows.length} qualifying matches</small>}
+      {error && <div className="notice warn">{error}</div>}
+      <div className="stack" style={{ gap: 8 }}>
+        <b>40%+ disagreement · strongest pick per fixture ({rows.length})</b>
+        {rows.length ? rows.map((row, index) => (
+          <article key={row.id} className="sb-top-r hi stack" style={{ padding: 12, gap: 7, borderLeft: "4px solid var(--teal)", minWidth: 0 }}>
+            <b>{index + 1}. {row.home} vs {row.away}</b>
+            <small className="muted">{new Date(row.date).toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" })} Ghana time</small>
+            <b>{row.selection} · {row.market.toUpperCase()}</b>
+            <div className="row" style={{ flexWrap: "wrap", gap: 12, fontSize: 13 }}>
+              <span>Odds <b>{Number(row.odds).toFixed(2)}</b></span>
+              <span>Bookmaker <b>{row.bookmaker}</b></span>
+              <span>Model <b>{row.modelProbability.toFixed(1)}%</b></span>
+              <span>Market no-vig <b>{row.bookmakerProbability.toFixed(1)}%</b></span>
+            </div>
+            <b style={{ color: "var(--success, #16834a)" }}>Disagreement: {row.disagreement.toFixed(1)} percentage points</b>
+            <small className="muted">Estimated score: {row.home} {row.expectedHome} – {row.expectedAway} {row.away} · Total {row.expectedTotal}</small>
+            <small className="muted">Recent form sample: Home [{row.homeForm.join(", ")}] · Away [{row.awayForm.join(", ")}]</small>
+            <small className="muted">Compared across {row.bookmakersCompared} bookmaker(s).</small>
+          </article>
+        )) : !busy && <small className="muted">No qualifying 40%+ picks yet. A blank result is not a prediction; check provider setup and diagnostics.</small>}
+      </div>
+      {providers && <small className="muted">{providers.fixtures} · {providers.statistics} · {providers.odds}</small>}
+      {diagnostics.length > 0 && <details>
+        <summary>Scan diagnostics · {diagnostics.length} fixtures checked</summary>
+        <div className="stack" style={{ gap: 7, marginTop: 8 }}>
+          {diagnostics.map((item: any, i: number) => (
+            <small className="muted" key={i}>{item.fixture}: {item.statsError || item.oddsError || (item.qualifies ? "40%+ qualifying pick found" : "Below 40% or no usable odds")}{item.bookmakers?.length ? " · " + item.bookmakers.join(", ") : ""}</small>
+          ))}
+        </div>
+      </details>}
+      <small className="muted">The model is an estimate based on recent completed-game scoring, not a guarantee. The 40% threshold is a disagreement measure, not a 40% chance of winning. Confirm odds before staking.</small>
+    </section>
+  );
+}
