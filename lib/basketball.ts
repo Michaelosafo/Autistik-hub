@@ -1,7 +1,7 @@
 /**
  * Independent NBA value/disagreement scanner.
  * Fixtures + recent results/statistics: API-Basketball (API-Sports).
- * Prices: The Odds API. Only five bookmaker feeds are compared per fixture.
+ * Prices: HoopsAPI NBA feed. Up to five bookmaker feeds are compared per fixture.
  */
 const API_BASE = "https://v1.basketball.api-sports.io";
 const ODDS_BASE = "https://api.the-odds-api.com/v4";
@@ -34,18 +34,56 @@ async function basketballApi(path: string) {
   return data;
 }
 async function oddsApi() {
-  const key = process.env.THE_ODDS_API_KEY;
-  if (!key) throw new Error("Add THE_ODDS_API_KEY to Vercel Production for NBA bookmaker odds.");
-  const path = "/sports/basketball_nba/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=decimal";
-  const hit = cache.get("nba-odds");
+  const key = process.env.HOOPS_API_KEY;
+  if (!key) throw new Error("Add HOOPS_API_KEY to Vercel Production for HoopsAPI NBA odds.");
+  const hit = cache.get("nba-hoops-odds");
   if (hit && hit.until > Date.now()) return hit.value;
-  const url = new URL(ODDS_BASE + path);
-  url.searchParams.set("apiKey", key);
-  const response = await fetch(url.toString(), { cache: "no-store", signal: AbortSignal.timeout(12_000) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("The Odds API (" + response.status + "): " + String(data?.message || data?.error || response.statusText).slice(0, 180));
-  const result = { events: Array.isArray(data) ? data : [], remaining: response.headers.get("x-requests-remaining"), used: response.headers.get("x-requests-used") };
-  cache.set("nba-odds", { until: Date.now() + 30_000, value: result });
+  const response = await fetch("https://hoopsapi.com/api/v1/games?competition=NBA", {
+    headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000)
+  });
+  const data: any = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error("HoopsAPI (" + response.status + "): " + String(data?.message || data?.error || response.statusText).slice(0, 180));
+  }
+  // Convert HoopsAPI's normalized period/bookmaker schema into the scanner's
+  // common market shape. HoopsAPI refreshes its bookmaker prices every 10 min.
+  const events = (Array.isArray(data?.games) ? data.games : []).map((game: any) => {
+    const fullGame = game?.periods?.ft || {};
+    const bookmakers = Object.entries(fullGame).map(([key, markets]: [string, any]) => {
+      const outcomes: any[] = [];
+      const moneyline = markets?.moneyline;
+      if (moneyline && Number(moneyline.home) > 1 && Number(moneyline.away) > 1) {
+        outcomes.push({ name: game.home, price: Number(moneyline.home) });
+        outcomes.push({ name: game.away, price: Number(moneyline.away) });
+      }
+      const spread = markets?.spread;
+      if (spread && Number.isFinite(Number(spread.line)) && Number(spread.home) > 1 && Number(spread.away) > 1) {
+        outcomes.push({ name: game.home, price: Number(spread.home), point: Number(spread.line) });
+        outcomes.push({ name: game.away, price: Number(spread.away), point: -Number(spread.line) });
+      }
+      const total = markets?.total;
+      if (total && Number.isFinite(Number(total.line)) && Number(total.over) > 1 && Number(total.under) > 1) {
+        outcomes.push({ name: "Over", price: Number(total.over), point: Number(total.line) });
+        outcomes.push({ name: "Under", price: Number(total.under), point: Number(total.line) });
+      }
+      const marketList = [];
+      if (moneyline) marketList.push({ key: "h2h", outcomes: outcomes.filter((o: any) => o.name === game.home || o.name === game.away) });
+      if (spread) marketList.push({ key: "spreads", outcomes: outcomes.filter((o: any) => Number.isFinite(o.point) && (o.name === game.home || o.name === game.away)) });
+      if (total) marketList.push({ key: "totals", outcomes: outcomes.filter((o: any) => o.name === "Over" || o.name === "Under") });
+      return { key, title: key, markets: marketList };
+    }).filter((book: any) => book.markets.length);
+    return {
+      id: String(game.game_id),
+      home_team: game.home,
+      away_team: game.away,
+      commence_time: game.start_time,
+      bookmakers
+    };
+  });
+  const result = { events, provider: "HoopsAPI", count: data?.count ?? events.length };
+  cache.set("nba-hoops-odds", { until: Date.now() + 10 * 60_000, value: result });
   return result;
 }
 function normalCdf(z: number) {
@@ -99,10 +137,10 @@ function impliedProbability(price: number) { return 100 / price; }
 export async function getBasketballStatus() {
   return {
     basketballKeyConfigured: !!(process.env.API_BASKETBALL_KEY || process.env.APIFOOTBALL_KEY),
-    oddsKeyConfigured: !!process.env.THE_ODDS_API_KEY,
+    oddsKeyConfigured: !!process.env.HOOPS_API_KEY,
     fixtureProvider: "API-Basketball (API-Sports)",
     statisticsProvider: "API-Basketball recent game results",
-    oddsProvider: "The Odds API · NBA",
+    oddsProvider: "HoopsAPI · NBA",
     sportKey: "basketball_nba"
   };
 }
@@ -141,7 +179,7 @@ export async function scanBasketball() {
       const event = events.find((e: any) => fixtureMatch(e, fixture));
       if (!event) {
         diagnostic.stats = "Recent form calculated";
-        diagnostic.oddsError = "No exact matching NBA event returned by The Odds API.";
+        diagnostic.oddsError = "No exact matching NBA event returned by HoopsAPI.";
         diagnostics.push(diagnostic);
         continue;
       }
@@ -210,6 +248,6 @@ export async function scanBasketball() {
   rows.sort((a,b)=>b.disagreement-a.disagreement);
   return {
     rows, diagnostics, fixtures: diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "40%+ pick found" : "No pick reached 40% disagreement") })), fixturesFound: fixtures.length, oddsEvents: events.length,
-    season, errors, providers: { fixtures: "API-Basketball (API-Sports)", statistics: "Recent 5 completed games · points for/against", odds: "The Odds API · up to five bookmakers" }
+    season, errors, providers: { fixtures: "API-Basketball (API-Sports)", statistics: "Recent 5 completed games · points for/against", odds: "HoopsAPI · up to five bookmakers" }
   };
 }
