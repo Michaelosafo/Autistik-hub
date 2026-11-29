@@ -12,6 +12,7 @@ type Row = {
 export default function BasketballBoard() {
   const [rows, setRows] = useState<Row[]>([]);
   const [diagnostics, setDiagnostics] = useState<any[]>([]);
+  const [fixtures, setFixtures] = useState<any[]>([]);
   const [providers, setProviders] = useState<any>(null);
   const [status, setStatus] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,7 @@ export default function BasketballBoard() {
       const data = await post("scan");
       setRows(Array.isArray(data.rows) ? data.rows : []);
       setDiagnostics(Array.isArray(data.diagnostics) ? data.diagnostics : []);
+      setFixtures(Array.isArray(data.fixtures) ? data.fixtures : []);
       setProviders(data.providers || null);
       setLastUpdated(new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" }));
       if (!(data.rows || []).length) {
@@ -65,6 +67,16 @@ export default function BasketballBoard() {
       {busy && <small className="muted">Checking the next seven days, recent team results and bookmaker markets. The free statistics API has a daily request limit.</small>}
       {lastUpdated && <small className="muted">Last scan: {lastUpdated} · Ghana time · {rows.length} qualifying matches</small>}
       {error && <div className="notice warn">{error}</div>}
+      <div className="stack" style={{ gap: 8 }}>
+        <b>Upcoming NBA fixtures checked ({fixtures.length})</b>
+        {fixtures.length ? fixtures.map((item: any, index: number) => (
+          <div key={item.fixture + "-" + index} className="notice stack" style={{ gap: 3 }}>
+            <b>{item.fixture}</b>
+            <small className="muted">{item.date ? new Date(item.date).toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" }) + " Ghana time · " : ""}{item.oddsMatched ? "Odds matched" : "No matching odds event"}</small>
+            <small className="muted">{item.reason}{item.bookmakers?.length ? " · " + item.bookmakers.join(", ") : ""}</small>
+          </div>
+        )) : !busy && <small className="muted">The fixture provider returned no upcoming NBA games for the checked dates. Expand scan diagnostics below for provider errors.</small>}
+      </div>
       <div className="stack" style={{ gap: 8 }}>
         <b>40%+ disagreement · strongest pick per fixture ({rows.length})</b>
         {rows.length ? rows.map((row, index) => (
