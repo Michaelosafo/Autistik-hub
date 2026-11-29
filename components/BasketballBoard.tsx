@@ -39,7 +39,7 @@ export default function BasketballBoard() {
       setLastUpdated(new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" }));
       if (!(data.rows || []).length) {
         setError(data.fixturesFound
-          ? "NBA fixtures were checked, but none reached the 40% disagreement threshold with a matched odds price and enough recent statistics."
+          ? "NBA fixtures were checked, but none reached the above-40% disagreement threshold with a matched odds price and enough recent statistics."
           : "No upcoming NBA fixtures were returned for the current season.");
       }
       if (Array.isArray(data.errors) && data.errors.length) setError((data.errors.slice(0, 2)).join(" · "));
@@ -53,7 +53,7 @@ export default function BasketballBoard() {
       <div className="stack" style={{ gap: 4 }}>
         <b>🏀 BASKETBALL · NBA ONLY</b>
         <small className="muted">Fixtures/statistics: API-Basketball (API-Sports) · Odds: HoopsAPI · up to five bookmakers</small>
-        <small className="muted">One strongest disagreement selection per match. Only 40%+ disagreement is displayed.</small>
+        <small className="muted">One strongest disagreement selection per match. Only Above 40% disagreement is displayed.</small>
       </div>
       <div className="notice stack" style={{ gap: 5 }}>
         <b>Provider connection</b>
@@ -78,7 +78,7 @@ export default function BasketballBoard() {
         )) : !busy && <small className="muted">The fixture provider returned no upcoming NBA games for the checked dates. Expand scan diagnostics below for provider errors.</small>}
       </div>
       <div className="stack" style={{ gap: 8 }}>
-        <b>40%+ disagreement · strongest pick per fixture ({rows.length})</b>
+        <b>Above 40% disagreement · strongest pick per fixture ({rows.length})</b>
         {rows.length ? rows.map((row, index) => (
           <article key={row.id} className="sb-top-r hi stack" style={{ padding: 12, gap: 7, borderLeft: "4px solid var(--teal)", minWidth: 0 }}>
             <b>{index + 1}. {row.home} vs {row.away}</b>
@@ -95,14 +95,14 @@ export default function BasketballBoard() {
             <small className="muted">Recent form sample: Home [{row.homeForm.join(", ")}] · Away [{row.awayForm.join(", ")}]</small>
             <small className="muted">Compared across {row.bookmakersCompared} bookmaker(s).</small>
           </article>
-        )) : !busy && <small className="muted">No qualifying 40%+ picks yet. A blank result is not a prediction; check provider setup and diagnostics.</small>}
+        )) : !busy && <small className="muted">No qualifying above-40% picks yet. A blank result is not a prediction; check provider setup and diagnostics.</small>}
       </div>
       {providers && <small className="muted">{providers.fixtures} · {providers.statistics} · {providers.odds}</small>}
       {diagnostics.length > 0 && <details>
         <summary>Scan diagnostics · {diagnostics.length} fixtures checked</summary>
         <div className="stack" style={{ gap: 7, marginTop: 8 }}>
           {diagnostics.map((item: any, i: number) => (
-            <small className="muted" key={i}>{item.fixture}: {item.statsError || item.oddsError || (item.qualifies ? "40%+ qualifying pick found" : "Below 40% or no usable odds")}{item.bookmakers?.length ? " · " + item.bookmakers.join(", ") : ""}</small>
+            <small className="muted" key={i}>{item.fixture}: {item.statsError || item.oddsError || (item.qualifies ? "above-40% qualifying pick found" : "40% or below, or no usable odds")}{item.bookmakers?.length ? " · " + item.bookmakers.join(", ") : ""}</small>
           ))}
         </div>
       </details>}
