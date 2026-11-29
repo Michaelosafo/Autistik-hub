@@ -128,7 +128,7 @@ export default function SportBoard() {
   const [dailyScanBusy, setDailyScanBusy] = useState(false);
   const [dailyScanProgress, setDailyScanProgress] = useState("");
   const [dailyScanError, setDailyScanError] = useState("");
-  const [selectedSportDisagreementBand, setSelectedSportDisagreementBand] = useState("all");
+  const [selectedSportDisagreementBand, setSelectedSportDisagreementBand] = useState("40plus");
   async function loadTodayMatches() {
     setTodayBusy(true); setTodayError("");
     try {
@@ -554,9 +554,7 @@ export default function SportBoard() {
             "30to40": (row: any) => row.gapPoints >= 30 && row.gapPoints < 40,
             "40plus": (row: any) => row.gapPoints >= 40,
           };
-          const visibleCounterRows = selectedSportDisagreementBand === "all"
-            ? strongestCounterRows
-            : strongestCounterRows.filter(disagreementBands[selectedSportDisagreementBand] || (() => true));
+          const visibleCounterRows = strongestCounterRows.filter((row: any) => Number(row.gapPoints) >= 40);
           const renderRows = (rows: any[]) => rows.map((row: any, index: number) => {
             const positive = Number(row.ev) > 0;
             return (
@@ -584,11 +582,7 @@ export default function SportBoard() {
                 <label className="stack" style={{ gap: 4, maxWidth: 340 }}>
                   <b>Filter disagreement range</b>
                   <select value={selectedSportDisagreementBand} onChange={(e) => setSelectedSportDisagreementBand(e.target.value)}>
-                    <option value="all">All disagreement ranges</option>
-                    <option value="under20">Below 20% · watch small</option>
-                    <option value="20to30">20%–29.9%</option>
-                    <option value="30to40">30%–39.9%</option>
-                    <option value="40plus">40% and above</option>
+                    <option value="40plus">40% and above · only</option>
                   </select>
                 </label>
                 <small className="muted">For each fixture, SPORT shows only the counter-selection with the largest model-versus-bookmaker probability gap. The range is measured in percentage points, not a guaranteed chance of winning.</small>
