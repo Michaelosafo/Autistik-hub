@@ -436,7 +436,7 @@ function readRemotes(){
   if(!nr){S.remotes=[];return;}
   const now=Date.now();
   S.waves=S.waves||new Map();
-  const tn=performance.now(),rdt=Math.min(0.1,(tn-(S.rmT||tn))/1000);S.rmT=tn;S.rsm=S.rsm||new Map();const live=new Set();
+  const tn=performance.now();if(S.rmT&&tn-S.rmT<80)return;const rdt=Math.min(0.1,(tn-(S.rmT||tn))/1000);S.rmT=tn;S.rsm=S.rsm||new Map();const live=new Set();
   S.remotes=nr.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.st==='race'&&p.presence.go===(S.goKey||S.go)&&typeof p.presence.p==='number').map(p=>{
     const q=p.presence,fin=!!q.f;
     const pos=fin?q.p:Math.min(q.p+(q.s||0)*Math.min(1.5,(now-p.updatedAt)/1000),FIN*SEG+SEG*40);
@@ -491,8 +491,8 @@ const SC=0.01,RW=13,KCURVE=0.0032;
 let G=null,C3=[];
 /* Graphics quality: ULTRA and HIGH add bloom, filmic grading and edge smoothing on top of the scene; LOW keeps phones smooth. */
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
-let GFX='high';try{const q=localStorage.getItem('hf-gfx');if(q==='ultra'||q==='high'||q==='low')GFX=q;}catch(e){}
-function gfxRatio(){const d=window.devicePixelRatio||1;return GFX==='ultra'?Math.min(2,d):GFX==='high'?Math.min(1.5,d):Math.min(1,d);}
+let GFX=COARSE?'low':'high';try{const q=localStorage.getItem('hf-gfx');if(!COARSE&&(q==='ultra'||q==='high'||q==='low'))GFX=q;}catch(e){}
+function gfxRatio(){const d=window.devicePixelRatio||1;return GFX==='ultra'?Math.min(1.5,d):GFX==='high'?Math.min(1.15,d):Math.min(COARSE?0.85:1,d);}
 const GradeShader={uniforms:{tDiffuse:{value:null},sat:{value:1.12},vig:{value:0.32},warm:{value:0.02}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'uniform sampler2D tDiffuse;uniform float sat;uniform float vig;uniform float warm;varying vec2 vUv;'+
@@ -514,8 +514,8 @@ function setupFX(){
 function lightGlare(){if(!G||!G.mat.flare)return;G.mat.flare.opacity=G.day?0.18:0.75;G.mat.hglow.opacity=G.day?0.3:1;}
 function applyFXTheme(){lightGlare();if(!G||!G.bloom)return;const day=G.day;G.bloom.strength=day?0.42:0.95;G.bloom.threshold=day?0.88:0.74;G.renderer.toneMappingExposure=day?1.0:0.9;G.bloom.radius=day?0.5:0.7;G.grade.uniforms.warm.value=day&&WORLD==='canyon'?0.025:day?0.008:-0.01;G.grade.uniforms.vig.value=day?0.3:0.42;}
 function resizeFX(cw,ch){if(!G||!G.composer)return;const pr=G.renderer.getPixelRatio();G.composer.setPixelRatio(pr);G.composer.setSize(cw,ch);G.fxaa.uniforms.resolution.value.set(1/(cw*pr),1/(ch*pr));}
-function setGFX(q){GFX=q;try{localStorage.setItem('hf-gfx',q);}catch(e){}if(!G)return;G.lite=false;G.sun.castShadow=true;G.renderer.setPixelRatio(gfxRatio());
-  const m=q==='ultra'?4096:q==='high'?2048:1024;if(G.sun.shadow.mapSize.x!==m){G.sun.shadow.mapSize.set(m,m);if(G.sun.shadow.map){G.sun.shadow.map.dispose();G.sun.shadow.map=null;}}
+function setGFX(q){GFX=q;try{localStorage.setItem('hf-gfx',q);}catch(e){}if(!G)return;G.lite=q==='low';G.sun.castShadow=!COARSE&&q!=='low';G.renderer.shadowMap.enabled=!COARSE&&q!=='low';G.renderer.setPixelRatio(gfxRatio());
+  const m=q==='ultra'?2048:q==='high'?1024:512;if(G.sun.shadow.mapSize.x!==m){G.sun.shadow.mapSize.set(m,m);if(G.sun.shadow.map){G.sun.shadow.map.dispose();G.sun.shadow.map=null;}}
   resize();setupFX();}
 /* Detail textures drawn in code: a height field turned into colour and a normal map, so rock, sand and asphalt catch the light. */
 function detailTex(kind){
@@ -542,9 +542,9 @@ function detailTex(kind){
 function initGL(){
   if(!window.THREE)return null;
   let renderer;
-  try{renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,powerPreference:'high-performance'});}catch(e){return null;}
+  try{renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:!COARSE&&GFX!=='low',powerPreference:'high-performance',stencil:false,depth:true});}catch(e){return null;}
   renderer.setPixelRatio(gfxRatio());
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=!COARSE&&GFX!=='low';renderer.shadowMap.type=THREE.PCFShadowMap;
   // filmic colour like a game engine: highlights roll off softly instead of clipping
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
   _v=new THREE.Vector3();_v2=new THREE.Vector3();
@@ -552,7 +552,7 @@ function initGL(){
   const camera=new THREE.PerspectiveCamera(62,16/9,0.3,2600);
   const hemi=new THREE.HemisphereLight(0xdfeaff,0x5b5a46,1.0);scene.add(hemi);
   // the sun: casts real shadows from the cars onto the road, and follows the player
-  const sun=new THREE.DirectionalLight(0xfff1dc,1.1);sun.castShadow=true;sun.shadow.mapSize.set(GFX==='ultra'?4096:GFX==='high'?2048:1024,GFX==='ultra'?4096:GFX==='high'?2048:1024);
+  const sun=new THREE.DirectionalLight(0xfff1dc,1.1);sun.castShadow=!COARSE&&GFX!=='low';sun.shadow.mapSize.set(GFX==='ultra'?2048:GFX==='high'?1024:512,GFX==='ultra'?2048:GFX==='high'?1024:512);
   const shc=sun.shadow.camera;shc.left=-36;shc.right=36;shc.top=36;shc.bottom=-36;shc.near=1;shc.far=260;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.04;
   scene.add(sun);scene.add(sun.target);
   const amb=new THREE.AmbientLight(0x6e7080,0.35);scene.add(amb);
@@ -669,7 +669,7 @@ function addChunked(geo,mat,list,opt){
 }
 function buildGLTrack(){
   if(!G||G.track)return;
-  PICK_KEYS.forEach(k=>{const m=CARS[k].model;if(m){carModel(m.dir+'_lo').catch(()=>{});if(k===me.car)carModel(m.dir).catch(()=>{});}});// start loading every car at once
+  {const m=CARS[me.car]&&CARS[me.car].model;if(m){carModel(m.dir+'_lo').catch(()=>{});if(GFX!=='low')carModel(m.dir).catch(()=>{});}}// preload only the selected car; load others when selected
   G.worldGen=(G.worldGen||0)+1;
   computeC3();computeCaps();
   // remember what the world adds, so switching worlds can take it down again
@@ -2448,9 +2448,8 @@ if(!G)$('#gl').style.display='none';
 resize();
 /* if racing runs below ~38 frames a second, step the graphics down once so it stays smooth */
 const PERF={acc:0,n:0,done:{}};
-function perfWatch(dt){if(!G||!S||state!=='race'||document.hidden)return;PERF.acc+=dt;PERF.n++;if(PERF.n<240)return;const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
-  if(avg>1/38&&GFX==='low'&&!PERF.done.low){PERF.done.low=1;G.lite=true;G.sun.castShadow=false;G.renderer.setPixelRatio(Math.max(0.6,gfxRatio()*0.75));resize();S.me.toasts.push({txt:'GRAPHICS LOWERED FOR SMOOTHER RACING',color:COL.gas,t:2.4});return;}
-  if(avg>1/38&&GFX!=='low'&&!PERF.done[GFX]){PERF.done[GFX]=1;setGFX(GFX==='ultra'?'high':'low');try{renderGfx();}catch(e){}S.me.toasts.push({txt:'GRAPHICS LOWERED FOR SMOOTHER RACING',color:COL.gas,t:2.4});}}
+function perfWatch(dt){if(!G||!S||state!=='race'||document.hidden)return;PERF.acc+=dt;PERF.n++;if(PERF.n<120)return;const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
+  if(avg>1/34&&GFX!=='low'){setGFX('low');try{renderGfx();}catch(e){}if(S.me)S.me.toasts.push({txt:'PERFORMANCE MODE · SMOOTHER RACING',color:COL.gas,t:2.4});}}
 function frame(now){
   if(!cv.isConnected)return; // the page was left (in-site navigation): stop the loop
   const dt=Math.min(0.05,(now-last)/1000);last=now;tClock+=dt;
@@ -2460,7 +2459,7 @@ function frame(now){
   if(live){
     if(S.mode==='paid'){stepPaid(dt);readRemotes();}else{if(!S.pausedAt||nr)stepWorld();readRemotes();if(racing()&&!S.pausedAt){updMe(S.me,dt);wpnTick(dt);}}
     if(S.me.waveT>0)S.me.waveT-=dt;
-    S.pubT-=dt;if(S.pubT<=0){S.pubT=0.1;publish();}
+    S.pubT-=dt;if(S.pubT<=0){S.pubT=0.25;publish();}
     const list=ranked();list.forEach((r,i)=>{r.d=disp(r);if(!r.me){r.d.name=r.d.label;r.d.label=ordinal(i+1)+'  '+r.d.label;}});
     const others=list.filter(r=>r!==S.me);
     if(G)safeGL(S.me,others,dt);else renderView(S.me,others);
