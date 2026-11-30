@@ -491,7 +491,7 @@ const SC=0.01,RW=13,KCURVE=0.0032;
 let G=null,C3=[];
 /* Graphics quality: ULTRA and HIGH add bloom, filmic grading and edge smoothing on top of the scene; LOW keeps phones smooth. */
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
-let GFX=COARSE?'low':'high';try{const q=localStorage.getItem('hf-gfx');if(q==='ultra'||q==='high'||q==='low')GFX=q;}catch(e){}
+let GFX='high';try{const q=localStorage.getItem('hf-gfx');if(q==='ultra'||q==='high'||q==='low')GFX=q;}catch(e){}
 function gfxRatio(){const d=window.devicePixelRatio||1;return GFX==='ultra'?Math.min(2,d):GFX==='high'?Math.min(1.5,d):Math.min(1,d);}
 const GradeShader={uniforms:{tDiffuse:{value:null},sat:{value:1.12},vig:{value:0.32},warm:{value:0.02}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -1263,20 +1263,20 @@ function renderGL(pl,others,dt,showMe){
   tp(pl.pos,pl.x,_o);const fx=Math.sin(_o.ang),fz=Math.cos(_o.ang);
   const sp=clamp((pl.speed||0)/BASE,0,2);
   const cm=S?camMode:0;
-  let back=8.4+sp*0.8,height=2.55+sp*0.12,ahead=16,lookY=1.9;
-  if(cm===1){back=6.8+sp*0.8;height=2.2+sp*0.15;ahead=12;lookY=1.1;}
+  let back=10.2+sp*1.15,height=3.15+sp*0.28,ahead=23+sp*5,lookY=2.25;
+  if(cm===1){back=8.2+sp*0.95;height=2.7+sp*0.2;ahead=18+sp*3;lookY=1.65;}
   else if(cm===2){const hp=SHAPES[me.car]||SHAPES.street;back=-(hp.L/2-0.4);height=hp.fender+0.85;ahead=30;lookY=hp.fender+0.45;}
   else if(cm===3){back=-9.5;height=1.5;ahead=-1;lookY=0.9;}
   if(lookBack&&S){back=-5.2;height=3.4;ahead=-34;lookY=1.4;}
   _v.set(_o.x-fx*back,_o.y+height,_o.z-fz*back);
   if(cm<2&&!lookBack){const sw=(G.yaw||0)*(cm===1?3:4.4);_v.x+=fz*sw;_v.z-=fx*sw;}
-  const k=G.camInit?1-Math.exp(-dt*(cm===2?14:7)):1;G.camInit=true;
+  const k=G.camInit?1-Math.exp(-dt*(cm===2?11:5.5)):1;G.camInit=true;
   G.camera.position.lerp(_v,k);
   const minY=tp(Math.max(0,pl.pos-back/SC),pl.x,_o2).y+(cm>=2?0.8:1.4);if(G.camera.position.y<minY)G.camera.position.y=minY;
   _v2.set(_o.x+fx*ahead,_o.y+lookY,_o.z+fz*ahead);G.lookAt.lerp(_v2,G.lookAt.lengthSq()?k:1);G.camera.lookAt(G.lookAt);
-  const seg=segAt(pl.pos);G.roll+=((stv*0.6+seg.curve*0.12*Math.min(1,sp))*0.03-G.roll)*Math.min(1,dt*4);G.camera.rotateZ(G.roll);
+  const seg=segAt(pl.pos);G.roll+=((stv*0.6+seg.curve*0.12*Math.min(1,sp))*0.03-G.roll)*Math.min(1,dt*4);G.camera.rotateZ(G.roll*0.72);
   if(pl.boosting&&!reduce){G.camera.position.x+=(Math.random()-0.5)*0.06;G.camera.position.y+=(Math.random()-0.5)*0.05;}
-  const fov=(cm===2&&!lookBack?70:64)+sp*8+(pl.boosting?7:0);G.camera.fov+=(fov-G.camera.fov)*Math.min(1,dt*4);G.camera.updateProjectionMatrix();
+  const fov=(cm===2&&!lookBack?74:67)+sp*9+(pl.boosting?8:0);G.camera.fov+=(fov-G.camera.fov)*Math.min(1,dt*4);G.camera.updateProjectionMatrix();
   // sun follows the player so the shadows stay sharp around the cars
   G.sun.position.set(_o.x+46,_o.y+82,_o.z+30);G.sun.target.position.set(_o.x+fx*8,_o.y,_o.z+fz*8);
   G.head.position.set(_o.x+fx*3.5,_o.y+1.4,_o.z+fz*3.5);G.head.target.position.set(_o.x+fx*40,_o.y,_o.z+fz*40);
