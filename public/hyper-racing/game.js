@@ -262,10 +262,14 @@ if (params.get('room')) {
   setTimeout(joinRoom, 500);
 }
 
-document.addEventListener('click', function(event) {
-  const control = event.target.closest('[data-action]');
-  if (!control) return;
-  event.preventDefault();
+// Bind controls directly as well as through delegation. Pointer/touch support is
+// important for mobile browsers that delay or suppress synthetic click events.
+function runHyperRacingAction(control, event) {
+  if (!control || !control.dataset || !control.dataset.action) return;
+  const now = Date.now();
+  if (control._lastActionAt && now - control._lastActionAt < 450) return;
+  control._lastActionAt = now;
+  if (event) { event.preventDefault(); event.stopPropagation(); }
   const action = control.dataset.action;
   const index = Number(control.dataset.index || 0);
   try {
@@ -285,7 +289,29 @@ document.addEventListener('click', function(event) {
       case 'select-car': selectCar(index); break;
       case 'select-park': selectPark(index); break;
     }
-  } catch (error) { console.error('Hyper Racing control error:', error); }
+  } catch (error) {
+    console.error('Hyper Racing action failed:', action, error);
+    const note = document.getElementById('notification');
+    if (note) { note.textContent = 'Could not open ' + action + ': ' + error.message; note.style.display = 'block'; }
+  }
+}
+function bindHyperRacingControls() {
+  document.querySelectorAll('[data-action]').forEach(function(control) {
+    if (control.dataset.boundHyperRacing === '1') return;
+    control.dataset.boundHyperRacing = '1';
+    control.addEventListener('pointerup', function(event) { runHyperRacingAction(control, event); }, { passive: false });
+    control.addEventListener('touchend', function(event) { runHyperRacingAction(control, event); }, { passive: false });
+    control.addEventListener('click', function(event) { runHyperRacingAction(control, event); }, false);
+  });
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindHyperRacingControls, { once: true });
+} else {
+  bindHyperRacingControls();
+}
+document.addEventListener('click', function(event) {
+  const control = event.target && event.target.closest ? event.target.closest('[data-action]') : null;
+  if (control) runHyperRacingAction(control, event);
 }, true);
 document.addEventListener('change', function(event) {
   if (event.target.matches('[data-change="graphics"]')) setGraphics();
