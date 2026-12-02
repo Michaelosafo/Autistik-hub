@@ -138,10 +138,10 @@ export async function POST(req: Request) {
                     if (alternatives[0]) counterName = String(alternatives[0].name);
                   }
                 } else if (market.key === "totals") {
-                  const totalMatch = modelName.match(/^(Over|Under) (\\d+(?:\\.\\d+)?) goals$/i);
+                  const totalMatch = modelName.match(/^(Over|Under) (\d+(?:\\.\d+)?) goals$/i);
                   if (totalMatch) counterName = (totalMatch[1].toLowerCase() === "over" ? "Under " : "Over ") + totalMatch[2] + " goals";
                 } else if (market.key === "asian_handicap") {
-                  const handicapMatch = modelName.match(/^(Home|Away) ([+-]\\d+(?:\\.5)?) handicap/);
+                  const handicapMatch = modelName.match(/^(Home|Away) ([+-]\d+(?:\\.5)?) handicap/);
                   if (handicapMatch) {
                     const side = handicapMatch[1] === "Home" ? "Away" : "Home";
                     const line = -Number(handicapMatch[2]);
@@ -180,7 +180,7 @@ export async function POST(req: Request) {
       }
       case "saveValueScan": {
         const date = String(b.date || "");
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return json({ error: "Choose a valid Ghana-time scan date." }, 400);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ error: "Choose a valid Ghana-time scan date." }, 400);
         const fixtures = Array.isArray(b.fixtures) ? b.fixtures : [];
         const results = Array.isArray(b.results) ? b.results : [];
         const diagnostics = Array.isArray(b.diagnostics) ? b.diagnostics : [];
@@ -201,7 +201,7 @@ export async function POST(req: Request) {
       }
       case "savedValueScan": {
         const date = String(b.date || "");
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return json({ error: "Choose a valid scan date." }, 400);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ error: "Choose a valid scan date." }, 400);
         const { data, error } = await supabaseService().from("sport_value_scans").select("fixture_id,kickoff,fixture,results,diagnostics,scanned_at,actual_score,actual_status").eq("scan_date", date).order("kickoff", { ascending: true });
         if (error) throw new Error("Could not load saved SPORT scans: " + error.message);
         return json({ date, rows: data || [], saved: (data || []).length, source: "saved" });
@@ -215,12 +215,12 @@ export async function POST(req: Request) {
       }
       case "refreshValueResults": {
         const date = String(b.date || "");
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return json({ error: "Choose a valid scan date." }, 400);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ error: "Choose a valid scan date." }, 400);
         const matches = await matchesOnDate(date);
         let updated = 0;
         for (const match of matches) {
           const status = String(match.status || "");
-          const finished = /\\b(finished|full.?time|after extra time|penalties|ft|aet|pen)\\b/i.test(status);
+          const finished = /\b(finished|full.?time|after extra time|penalties|ft|aet|pen)\b/i.test(status);
           const { error } = await supabaseService().from("sport_value_scans").update({
             actual_score: match.score || null,
             actual_status: status,
