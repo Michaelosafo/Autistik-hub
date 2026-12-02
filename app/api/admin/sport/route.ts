@@ -118,7 +118,7 @@ export async function POST(req: Request) {
                 const noVig = implied / overround * 100;
                 const marketTitle = market.title || (market.key === "h2h" ? "Straight win" : market.key === "totals" ? "Goals · Over/Under" : market.key === "asian_handicap" ? "Asian handicap" : String(market.key).replace(/[_-]+/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()));
                 if (!modelPick || !(Number(modelPick.p) > 0)) {
-                  mapped.push({ key: String(f.id)+market.key+label+String(book.key), date: f.date, home, away, selection: label, market: marketTitle, probability: null, fairOdds: null, odds: price, bookmaker: book.title || book.key || "Bookmaker", implied, noVig, edge: null, ev: null, value: false, modelSupported: false });
+                  mapped.push({ key: String(f.id)+market.key+label+String(book.key), fixtureId: Number(f.id), date: f.date, home, away, selection: label, market: marketTitle, probability: null, fairOdds: null, odds: price, bookmaker: book.title || book.key || "Bookmaker", implied, noVig, edge: null, ev: null, value: false, modelSupported: false });
                   continue;
                 }
                 const probability = Number(modelPick.p);
@@ -163,7 +163,7 @@ export async function POST(req: Request) {
                   counterProbability: counterPick ? Number(counterPick.p) : null,
                   counterFairOdds: counterPick && Number(counterPick.p) > 0 ? +(100 / Number(counterPick.p)).toFixed(2) : null
                 };
-                mapped.push({ key: String(f.id)+market.key+label+String(book.key), date: f.date, home, away, selection: label, market: marketTitle, probability, fairOdds, odds: price, bookmaker: book.title || book.key || "Bookmaker", implied, noVig, edge, ev, value: ev > 0, modelSupported: true, counterMarketAnalysis });
+                mapped.push({ key: String(f.id)+market.key+label+String(book.key), fixtureId: Number(f.id), date: f.date, home, away, selection: label, market: marketTitle, probability, fairOdds, odds: price, bookmaker: book.title || book.key || "Bookmaker", implied, noVig, edge, ev, value: ev > 0, modelSupported: true, counterMarketAnalysis });
               }
             }
           }
