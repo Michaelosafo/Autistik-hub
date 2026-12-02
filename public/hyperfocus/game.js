@@ -2456,7 +2456,7 @@ function frame(now){
   if(!cv.isConnected)return; // the page was left (in-site navigation): stop the loop
   const dt=Math.min(0.05,(now-last)/1000);last=now;tClock+=dt;
   perfWatch(dt);
-  const live=S&&state==='race';
+  const live=S&&state==='race'&&!document.hidden;
   if(live||!idleDrawn||now-idleDrawn>=4000){if(G)ctx.clearRect(0,0,W,H);else{ctx.fillStyle=COL.night;ctx.fillRect(0,0,W,H);}}
   if(live){
     if(S.mode==='paid'){stepPaid(dt);readRemotes();}else{if(!S.pausedAt||nr)stepWorld();readRemotes();if(racing()&&!S.pausedAt){updMe(S.me,dt);wpnTick(dt);}}
