@@ -40,354 +40,67 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
 
   <div id="mainMenu" class="menu" style="display:block;">
     <h1>Autistik & Hyper Racing</h1>
-    <button class="btn menu-btn" onclick="showGarage()">Garage</button>
-    <button class="btn menu-btn" onclick="showParks()">Parks & Tracks</button>
-    <button class="btn menu-btn" onclick="showMultiplayer()">Multiplayer / Invites</button>
-    <button class="btn menu-btn" onclick="showSettings()">Settings</button>
-    <button class="btn menu-btn" onclick="startRace()">Start Race</button>
+    <button class="btn menu-btn" data-action="garage">Garage</button>
+    <button class="btn menu-btn" data-action="parks">Parks & Tracks</button>
+    <button class="btn menu-btn" data-action="multiplayer">Multiplayer / Invites</button>
+    <button class="btn menu-btn" data-action="settings">Settings</button>
+    <button class="btn menu-btn" data-action="start-race">Start Race</button>
   </div>
 
   <div id="garagePanel" class="panel">
     <h3>Garage - Select Your Car</h3>
     <ul class="car-list" id="carList">
-      <li onclick="selectCar(0)" class="selected">Hyper Red</li>
-      <li onclick="selectCar(1)">Night Blue</li>
-      <li onclick="selectCar(2)">Forest Green</li>
-      <li onclick="selectCar(3)">Gold Legend</li>
+      <li data-action="select-car" data-index="0" class="selected">Hyper Red</li>
+      <li data-action="select-car" data-index="1">Night Blue</li>
+      <li data-action="select-car" data-index="2">Forest Green</li>
+      <li data-action="select-car" data-index="3">Gold Legend</li>
     </ul>
     <p>Selected: <span id="selectedCarName">Hyper Red</span></p>
-    <button class="btn" onclick="closePanel()">Close</button>
+    <button class="btn" data-action="close-panel">Close</button>
   </div>
 
   <div id="parksPanel" class="panel">
     <h3>Choose a Park / Track</h3>
     <ul class="park-list" id="parkList">
-      <li onclick="selectPark(0)" class="selected">City Circuit</li>
-      <li onclick="selectPark(1)">Forest Park Trail</li>
-      <li onclick="selectPark(2)">Desert Highway</li>
-      <li onclick="selectPark(3)">Night Neon Track</li>
+      <li data-action="select-park" data-index="0" class="selected">City Circuit</li>
+      <li data-action="select-park" data-index="1">Forest Park Trail</li>
+      <li data-action="select-park" data-index="2">Desert Highway</li>
+      <li data-action="select-park" data-index="3">Night Neon Track</li>
     </ul>
     <p>Selected: <span id="selectedParkName">City Circuit</span></p>
-    <button class="btn" onclick="closePanel()">Close</button>
+    <button class="btn" data-action="close-panel">Close</button>
   </div>
 
   <div id="multiPanel" class="panel">
     <h3>Multiplayer & Invites</h3>
     <p>Room Code: <strong id="roomCode">----</strong></p>
-    <button class="btn" onclick="createRoom()">Create Room</button>
-    <button class="btn" onclick="sendInvite()">Copy Invite Link</button>
+    <button class="btn" data-action="create-room">Create Room</button>
+    <button class="btn" data-action="send-invite">Copy Invite Link</button>
     <input id="joinCode" placeholder="Enter room code" style="width:100%; padding:8px; margin:8px 0; background:#222; color:#fff; border:1px solid #00ffff;">
-    <button class="btn" onclick="joinRoom()">Join Room</button>
+    <button class="btn" data-action="join-room">Join Room</button>
     <div id="playersList">Players: You</div>
-    <button class="btn" onclick="closePanel()">Close</button>
+    <button class="btn" data-action="close-panel">Close</button>
   </div>
 
   <div id="settingsPanel" class="panel">
     <h3>Settings</h3>
-    <label>Graphics: <select id="graphics" onchange="setGraphics()"><option value="high" selected>High</option><option value="med">Medium</option><option value="low">Low</option></select></label>
-    <label>Music Volume: <input type="range" id="volume" min="0" max="100" value="60" oninput="setVolume()"></label>
-    <button class="btn" onclick="toggleMusic()">Toggle Music</button>
-    <button class="btn secondary" onclick="showFullTerms()">View Terms & Privacy</button>
-    <button class="btn" onclick="closePanel()">Close</button>
+    <label>Graphics: <select id="graphics" data-change="graphics"><option value="high" selected>High</option><option value="med">Medium</option><option value="low">Low</option></select></label>
+    <label>Music Volume: <input type="range" id="volume" min="0" max="100" value="60" data-input="volume"></label>
+    <button class="btn" data-action="toggle-music">Toggle Music</button>
+    <button class="btn secondary" data-action="full-terms">View Terms & Privacy</button>
+    <button class="btn" data-action="close-panel">Close</button>
   </div>
 
   <div id="notification" class="notification">Player joined!</div>
 
   <div id="hud" class="hud">
     Speed: <span id="speed">0</span> km/h<br>
-    <button class="btn" onclick="exitRace()" style="margin-top:10px;">Exit to Menu</button>
+    <button class="btn" data-action="exit-race" style="margin-top:10px;">Exit to Menu</button>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script>
-const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoZ2t2dGhjd2Z1bGxpaGdmeHltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjUxNDksImV4cCI6MjEwNzUwMTE0OX0.-ygv4Dz3CRXcPWbgO7FFA_1pzoTWgiIl0SRJpDmgr0I';
-// Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.
-const supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
-
-let scene, camera, renderer, car, aiCars = [];
-let selectedCar = 0, selectedPark = 0;
-let cars = [
-  { name: 'Hyper Red', color: 0xff2222, speed: 1.2 },
-  { name: 'Night Blue', color: 0x2244ff, speed: 1.05 },
-  { name: 'Forest Green', color: 0x22aa44, speed: 0.95 },
-  { name: 'Gold Legend', color: 0xffd700, speed: 1.15 }
-];
-let parks = ['City Circuit', 'Forest Park Trail', 'Desert Highway', 'Night Neon Track'];
-let inRace = false, velocity = 0, keys = {};
-let roomCode = '', currentRoomId = null, musicPlaying = false, audioCtx, oscillators = [];
-
-function initThree() {
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87ceeb);
-  scene.fog = new THREE.Fog(0x87ceeb, 40, 250);
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-  const ambient = new THREE.AmbientLight(0x404060, 0.7);
-  scene.add(ambient);
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
-  dirLight.position.set(60, 120, 40);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.width = 2048;
-  dirLight.shadow.mapSize.height = 2048;
-  scene.add(dirLight);
-
-  // Better road
-  const roadGeo = new THREE.PlaneGeometry(300, 300);
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 });
-  const road = new THREE.Mesh(roadGeo, roadMat);
-  road.rotation.x = -Math.PI / 2;
-  road.receiveShadow = true;
-  scene.add(road);
-
-  for (let i = -140; i < 140; i += 8) {
-    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 3.5), new THREE.MeshBasicMaterial({ color: 0xffff00 }));
-    mark.rotation.x = -Math.PI / 2;
-    mark.position.set(0, 0.02, i);
-    scene.add(mark);
-  }
-
-  createCar();
-  spawnAI();
-
-  camera.position.set(0, 6, 18);
-  camera.lookAt(0, 0, 0);
-  window.addEventListener('resize', onResize);
-  animate();
-}
-
-function createCar() {
-  if (car) scene.remove(car);
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 4.2), new THREE.MeshStandardMaterial({ color: cars[selectedCar].color, metalness: 0.75, roughness: 0.25 }));
-  body.castShadow = true;
-  group.add(body);
-  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 16);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
-  [[-1.1,-0.55,1.3],[1.1,-0.55,1.3],[-1.1,-0.55,-1.3],[1.1,-0.55,-1.3]].forEach(p => {
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.z = Math.PI/2;
-    w.position.set(...p);
-    group.add(w);
-  });
-  // Headlights
-  [ -0.7, 0.7 ].forEach(x => {
-    const light = new THREE.SpotLight(0xffffcc, 2.5, 60, Math.PI/7);
-    light.position.set(x, 0.4, 2.1);
-    light.target.position.set(x, 0, 12);
-    group.add(light);
-    group.add(light.target);
-  });
-  car = group;
-  car.position.y = 1.1;
-  scene.add(car);
-}
-
-function spawnAI() {
-  aiCars.forEach(c => scene.remove(c));
-  aiCars = [];
-  for (let i = 0; i < 3; i++) {
-    const g = new THREE.Group();
-    const b = new THREE.Mesh(new THREE.BoxGeometry(2,1,4), new THREE.MeshStandardMaterial({ color: 0x555555 + i*0x222222, metalness: 0.6 }));
-    b.castShadow = true;
-    g.add(b);
-    g.position.set(-6 + i*6, 1, -8 - i*4);
-    scene.add(g);
-    aiCars.push({ mesh: g, speed: 0.8 + Math.random()*0.4, offset: i });
-  }
-}
-
-function animate() {
-  requestAnimationFrame(animate);
-  if (inRace && car) {
-    if (keys['ArrowUp'] || keys['w']) velocity = Math.min(velocity + 0.055 * cars[selectedCar].speed, 2.2);
-    if (keys['ArrowDown'] || keys['s']) velocity = Math.max(velocity - 0.09, -0.6);
-    if (!keys['ArrowUp'] && !keys['w'] && !keys['ArrowDown'] && !keys['s']) velocity *= 0.94;
-    if (keys['ArrowLeft'] || keys['a']) car.rotation.y += 0.032 * Math.sign(velocity || 1);
-    if (keys['ArrowRight'] || keys['d']) car.rotation.y -= 0.032 * Math.sign(velocity || 1);
-    car.position.x += Math.sin(car.rotation.y) * velocity;
-    car.position.z += Math.cos(car.rotation.y) * velocity;
-    camera.position.x = car.position.x - Math.sin(car.rotation.y) * 12;
-    camera.position.z = car.position.z - Math.cos(car.rotation.y) * 12;
-    camera.position.y = car.position.y + 5.5;
-    camera.lookAt(car.position);
-    document.getElementById('speed').textContent = Math.round(Math.abs(velocity) * 55);
-    // AI simple move
-    aiCars.forEach((ai, i) => {
-      ai.mesh.position.z -= ai.speed * 0.15;
-      if (ai.mesh.position.z < -150) ai.mesh.position.z = 150;
-    });
-  }
-  renderer.render(scene, camera);
-}
-
-function onResize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-}
-document.addEventListener('keydown', e => keys[e.key] = true);
-document.addEventListener('keyup', e => keys[e.key] = false);
-
-// Music - Web Audio high-energy racing loop
-function startMusic() {
-  if (musicPlaying) return;
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  // Simple bass + lead loop
-  const notes = [110, 130, 146, 164, 196];
-  let step = 0;
-  const playNote = () => {
-    if (!musicPlaying) return;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.value = notes[step % notes.length] * (step % 4 === 0 ? 0.5 : 1);
-    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.4);
-    step++;
-    setTimeout(playNote, 180);
-  };
-  musicPlaying = true;
-  playNote();
-}
-function stopMusic() {
-  musicPlaying = false;
-  if (audioCtx) audioCtx.close();
-}
-function toggleMusic() {
-  if (musicPlaying) stopMusic();
-  else startMusic();
-}
-function setVolume() {
-  // Volume applied via gain in real impl; placeholder
-}
-
-// UI
-// One synchronous acceptance handler for inline taps and delegated mobile clicks.
-window.acceptHyperRacingTerms = function (event) {
-  if (event) { event.preventDefault(); event.stopPropagation(); }
-  try { localStorage.setItem('termsAgreed', 'true'); } catch (e) {}
-  try { sessionStorage.setItem('termsAgreed', 'true'); } catch (e) {}
-  const terms = document.getElementById('termsModal');
-  const menu = document.getElementById('mainMenu');
-  // Remove the blocking overlay entirely so it cannot intercept taps on mobile.
-  if (terms) terms.remove();
-  if (menu) {
-    menu.hidden = false;
-    menu.style.cssText += ';display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:100000!important;';
-    menu.setAttribute('aria-hidden', 'false');
-  }
-  document.body.classList.add('menu-open');
-  return false;
-};
-['click', 'pointerup', 'touchend'].forEach(function (eventName) {
-  document.addEventListener(eventName, function (event) {
-    const button = event.target && event.target.closest ? event.target.closest('#agreeBtn') : null;
-    if (button) window.acceptHyperRacingTerms(event);
-  }, { capture: true, passive: false });
-});
-function agreeTerms(event) { return window.acceptHyperRacingTerms(event); }
-function showFullTerms() { window.location.href = '/terms'; }
-function showGarage() { document.getElementById('garagePanel').style.display = 'block'; }
-function showParks() { document.getElementById('parksPanel').style.display = 'block'; }
-function showMultiplayer() { document.getElementById('multiPanel').style.display = 'block'; }
-function showSettings() { document.getElementById('settingsPanel').style.display = 'block'; }
-function closePanel() { document.querySelectorAll('.panel').forEach(p => p.style.display = 'none'); }
-function selectCar(i) {
-  selectedCar = i;
-  document.getElementById('selectedCarName').textContent = cars[i].name;
-  document.querySelectorAll('.car-list li').forEach((li, idx) => li.classList.toggle('selected', idx === i));
-  createCar();
-}
-function selectPark(i) {
-  selectedPark = i;
-  document.getElementById('selectedParkName').textContent = parks[i];
-  document.querySelectorAll('.park-list li').forEach((li, idx) => li.classList.toggle('selected', idx === i));
-  scene.background = i === 3 ? new THREE.Color(0x000022) : new THREE.Color(0x87ceeb);
-}
-async function createRoom() {
-  if (!supabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
-  const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-  const { data, error } = await supabase.from('racing_rooms').insert({ code, host_id: 'player', players: ['You'], status: 'waiting' }).select().single();
-  if (error) { alert('Error creating room: ' + error.message); return; }
-  roomCode = code;
-  currentRoomId = data.id;
-  document.getElementById('roomCode').textContent = code;
-  showNotification('Room created! Share the code.');
-  // Realtime subscribe
-  supabase.channel('room-' + code).on('postgres_changes', { event: '*', schema: 'public', table: 'racing_rooms', filter: 'code=eq.' + code }, payload => {
-    if (payload.new && payload.new.players) {
-      document.getElementById('playersList').innerHTML = 'Players: ' + payload.new.players.join(', ');
-      if (payload.new.players.length > 1) showNotification('Player joined the race!');
-    }
-  }).subscribe();
-}
-function sendInvite() {
-  if (!roomCode) return alert('Create a room first');
-  const link = window.location.origin + '/hyper-racing/index.html?room=' + roomCode;
-  navigator.clipboard.writeText(link).then(() => alert('Invite link copied: ' + link));
-}
-async function joinRoom() {
-  if (!supabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
-  const code = document.getElementById('joinCode').value.trim().toUpperCase();
-  if (!code) return;
-  const { data, error } = await supabase.from('racing_rooms').select().eq('code', code).single();
-  if (error || !data) { alert('Room not found'); return; }
-  const players = data.players || [];
-  if (!players.includes('You')) players.push('You');
-  await supabase.from('racing_rooms').update({ players }).eq('id', data.id);
-  roomCode = code;
-  document.getElementById('roomCode').textContent = code;
-  document.getElementById('playersList').innerHTML = 'Players: ' + players.join(', ');
-  showNotification('Joined room ' + code);
-}
-function showNotification(msg) {
-  const n = document.getElementById('notification');
-  n.textContent = msg;
-  n.style.display = 'block';
-  setTimeout(() => n.style.display = 'none', 3500);
-}
-function setGraphics() {
-  if (renderer) renderer.shadowMap.enabled = document.getElementById('graphics').value !== 'low';
-}
-function startRace() {
-  document.getElementById('mainMenu').style.display = 'none';
-  closePanel();
-  document.getElementById('hud').style.display = 'block';
-  inRace = true;
-  if (car) { car.position.set(0,1.1,0); car.rotation.set(0,0,0); }
-  startMusic();
-}
-function exitRace() {
-  inRace = false;
-  stopMusic();
-  document.getElementById('hud').style.display = 'none';
-  document.getElementById('mainMenu').style.display = 'block';
-  camera.position.set(0,6,18);
-}
-
-// Always enter at the game menu. Terms and Privacy remain accessible from Settings. 
-const initialMenu = document.getElementById('mainMenu');
-if (initialMenu) initialMenu.style.display = 'block';
-// Keep the menu usable even when WebGL is unavailable on a device.
-try { initThree(); } catch (err) { console.error('Hyper Racing graphics unavailable:', err); }
-
-// Auto-join from URL
-const params = new URLSearchParams(window.location.search);
-if (params.get('room')) {
-  document.getElementById('joinCode').value = params.get('room');
-  setTimeout(joinRoom, 500);
-}
-</script>
+<script src="/hyper-racing/game.js?v=4" defer></script>
 </body>
 </html>
