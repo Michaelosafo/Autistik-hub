@@ -407,9 +407,13 @@ function wpnMats(){if(G.mat.saw)return;
   G.mat.saw=new THREE.MeshStandardMaterial({color:0xd8dae2,metalness:1,roughness:0.22,envMap:G.env});
   G.geo.saw=new THREE.CylinderGeometry(1.0,1.0,0.12,24);G.geo.tooth=new THREE.BoxGeometry(0.34,0.1,0.16);G.geo.sawHub=new THREE.CylinderGeometry(0.24,0.24,0.16,12);G.geo.bArm=new THREE.BoxGeometry(0.9,0.16,0.32);
   G.geo.turB=new THREE.BoxGeometry(1.2,0.5,1.2);G.geo.barrel=new THREE.CylinderGeometry(0.09,0.09,1.6,8);
-  G.geo.rocket=new THREE.CylinderGeometry(0.2,0.2,1.4,10);G.geo.rocket.rotateX(Math.PI/2);G.geo.nose=new THREE.ConeGeometry(0.2,0.5,10);G.geo.nose.rotateX(Math.PI/2);
-  G.mat.rocket=new THREE.MeshStandardMaterial({color:0xf2f0ea,metalness:0.4,roughness:0.35,envMap:G.env});G.mat.rnose=new THREE.MeshStandardMaterial({color:0xe3263a,metalness:0.3,roughness:0.4});
-  G.geo.bomb=new THREE.SphereGeometry(0.6,16,12);G.mat.bomb=new THREE.MeshStandardMaterial({color:0x1a1a22,metalness:0.7,roughness:0.35,envMap:G.env});
+  G.geo.rocket=new THREE.CylinderGeometry(0.2,0.2,1.4,12);G.geo.rocket.rotateX(Math.PI/2);G.geo.nose=new THREE.ConeGeometry(0.2,0.5,12);G.geo.nose.rotateX(Math.PI/2);
+  G.mat.rocket=new THREE.MeshStandardMaterial({color:0xd9dde3,metalness:0.72,roughness:0.28,envMap:G.env});G.mat.rnose=new THREE.MeshStandardMaterial({color:0xe3263a,metalness:0.38,roughness:0.32});
+  G.mat.rfin=new THREE.MeshStandardMaterial({color:0x303640,metalness:0.78,roughness:0.3,envMap:G.env});
+  G.geo.rfin=new THREE.BoxGeometry(0.07,0.42,0.48);G.geo.rnozzle=new THREE.TorusGeometry(0.17,0.045,8,16);G.geo.rnozzle.rotateX(Math.PI/2);
+  G.geo.bomb=new THREE.SphereGeometry(0.58,20,16);G.mat.bomb=new THREE.MeshStandardMaterial({color:0x202832,metalness:0.82,roughness:0.26,envMap:G.env});
+  G.mat.bombBand=new THREE.MeshStandardMaterial({color:0x9da5ad,metalness:0.9,roughness:0.2,envMap:G.env});
+  G.geo.bfin=new THREE.BoxGeometry(0.08,0.42,0.5);
   G.mat.fire=new THREE.SpriteMaterial({map:_glowT||(_glowT=glowTex()),color:0xff7a2a,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
   G.mat.blink=new THREE.SpriteMaterial({map:_glowT,color:0xff2030,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
   G.wpnObjs=new Map();G.boomObjs=[];}
@@ -417,12 +421,23 @@ function wpnGL(dt){
   if(!S||!S.wp){if(G.wpnObjs){G.wpnObjs.forEach(o=>G.scene.remove(o));G.wpnObjs.clear();}if(G.boomObjs)G.boomObjs.forEach(b=>b.visible=false);return;}
   wpnMats();const W=S.wp,live=new Set();
   for(const it of W.list){live.add(it.id);let o=G.wpnObjs.get(it.id);
-    if(!o){o=new THREE.Group();if(it.k==='r'){o.add(new THREE.Mesh(G.geo.rocket,G.mat.rocket));const n=new THREE.Mesh(G.geo.nose,G.mat.rnose);n.position.z=0.95;o.add(n);const f=new THREE.Sprite(G.mat.fire);f.position.z=-1;f.scale.set(1.8,1.8,1);o.add(f);}
-      else{o.add(new THREE.Mesh(G.geo.bomb,G.mat.bomb));const bl=new THREE.Sprite(G.mat.blink);bl.position.y=0.7;bl.scale.set(1.1,1.1,1);o.add(bl);o.userData.bl=bl;}
+    if(!o){o=new THREE.Group();if(it.k==='r'){
+        o.add(new THREE.Mesh(G.geo.rocket,G.mat.rocket));const n=new THREE.Mesh(G.geo.nose,G.mat.rnose);n.position.z=0.94;o.add(n);
+        const nozzle=new THREE.Mesh(G.geo.rnozzle,G.mat.rfin);nozzle.position.z=-0.68;o.add(nozzle);
+        [-1,1].forEach(side=>{const finA=new THREE.Mesh(G.geo.rfin,G.mat.rfin);finA.position.set(side*0.18,0,-0.48);o.add(finA);
+          const finB=new THREE.Mesh(G.geo.rfin,G.mat.rfin);finB.rotation.z=Math.PI/2;finB.position.set(0,side*0.18,-0.48);o.add(finB);});
+        const f=new THREE.Sprite(G.mat.fire);f.position.z=-1.08;f.scale.set(1.45,1.45,1);o.add(f);
+      } else {
+        o.add(new THREE.Mesh(G.geo.bomb,G.mat.bomb));
+        const band=new THREE.Mesh(new THREE.TorusGeometry(0.585,0.055,8,20),G.mat.bombBand);band.rotation.x=Math.PI/2;o.add(band);
+        [-1,1].forEach(side=>{const finA=new THREE.Mesh(G.geo.bfin,G.mat.rfin);finA.position.set(side*0.25,0,-0.47);o.add(finA);
+          const finB=new THREE.Mesh(G.geo.bfin,G.mat.rfin);finB.rotation.z=Math.PI/2;finB.position.set(0,side*0.25,-0.47);o.add(finB);});
+        const bl=new THREE.Sprite(G.mat.blink);bl.position.y=0.58;bl.scale.set(0.8,0.8,1);o.add(bl);o.userData.bl=bl;
+      }
       G.scene.add(o);G.wpnObjs.set(it.id,o);}
     tp(it.pos,it.x,_wo);o.position.set(_wo.x,_wo.y+(it.k==='r'?1.0:0.55),_wo.z);o.rotation.set(0,_wo.ang,0);
     if(it.k==='r'){if(!reduce&&Math.random()<0.7&&G.smoke){const q=G.smoke.find(q=>q.life<=0);if(q){q.sp.position.set(o.position.x,o.position.y,o.position.z);q.life=0.7;q.sp.visible=true;}}}
-    else if(o.userData.bl)o.userData.bl.visible=Math.sin(tClock*12)>0;}
+    else if(o.userData.bl){o.userData.bl.visible=Math.sin(tClock*12)>0.15;o.rotation.z=Math.sin(tClock*2.4)*0.035;}}
   G.wpnObjs.forEach((o,id)=>{if(!live.has(id)){G.scene.remove(o);G.wpnObjs.delete(id);}});
   // explosions: a fireball that swells and fades, with smoke
   while(G.boomObjs.length<W.fx.length*2){const sp=new THREE.Sprite(G.mat.fire.clone());sp.visible=false;G.scene.add(sp);G.boomObjs.push(sp);}
@@ -806,7 +821,15 @@ function buildWorld(){
     if(!island&&i%10<6)for(let l=1;l<LANES;l++){const lx=-RW+l*2*RW/LANES;mark(i,lx-0.14,lx+0.14,'#f4f4f0');}
     if(!island){mark(i,-RW+0.35,-RW+0.65,'#f4f4f0');mark(i,RW-0.65,RW-0.35,'#f4f4f0');}
     const bend=Math.abs(segments[i].curve||0)>=3;
-    if(bend){const k=Math.floor(i/2)%2?'#d8202a':'#f2f2f2';mark(i,-RW-0.3,-RW+0.3,k);mark(i,RW-0.3,RW+0.3,k);}
+    if(bend){
+      const k=Math.floor(i/2)%2?'#d8202a':'#f2f2f2';
+      mark(i,-RW-0.3,-RW+0.3,k);mark(i,RW-0.3,RW+0.3,k);
+      // Raised red/white apex kerbs and painted runoff strips make fast corners read like a real circuit.
+      if(!island){const curb=Math.floor(i/2)%2?'#d92b32':'#f4f1e9';
+        mark(i,-RW-2.15,-RW-0.35,curb);mark(i,RW+0.35,RW+2.15,curb);
+        if(i%4<2){mark(i,-RW-3.0,-RW-2.2,'#d6d5d0');mark(i,RW+2.2,RW+3.0,'#d6d5d0');}
+      }
+    }
     shoulder(i);
   }
   const ag=new THREE.BufferGeometry();ag.setAttribute('position',new THREE.Float32BufferAttribute(apos,3));ag.setAttribute('uv',new THREE.Float32BufferAttribute(auv,2));ag.setIndex(aidx);ag.computeVertexNormals();
