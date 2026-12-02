@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -46,11 +47,11 @@ export async function currentUser() {
 }
 
 /** The signed-in account (even before its 2-step code) and what it still needs to do. */
-export async function accountState(): Promise<{ user: User | null; mfa: MfaStep }> {
+export const accountState = cache(async (): Promise<{ user: User | null; mfa: MfaStep }> => {
   const sb = supabaseServer();
   const { data } = await sb.auth.getUser();
   const user = data.user ?? null;
   if (!user) return { user: null, mfa: "ok" };
   const { data: lvl } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
   return { user, mfa: mfaStep(user, lvl?.currentLevel) };
-}
+});

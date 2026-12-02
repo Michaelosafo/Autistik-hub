@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { getState, pickWallet, subscribe } from "@/lib/connect";
 
-const HF_V = process.env.NEXT_PUBLIC_HF_V || "1";
+const HF_V = (process.env.NEXT_PUBLIC_HF_V || "1") + "-20261202";
 // The game's scripts, loaded in order once the page is on screen.
 const SCRIPTS = [
   "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js",

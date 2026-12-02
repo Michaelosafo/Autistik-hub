@@ -1,7 +1,8 @@
 /* Hyperfocus GP: the 3D race. Built from the game source. */
 (function(){
 /* ================= constants ================= */
-let W=960;const H=540,SEG=200,RUMBLE=3,ROADW=2000,CAMH=1000,DRAW=160,LANES=3,CARW=380;
+const TOUCH_DEVICE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+let W=960;const H=540,SEG=200,RUMBLE=3,ROADW=2000,CAMH=1000,LANES=3,CARW=380;let DRAW=TOUCH_DEVICE?112:160;
 const camDepth=1/Math.tan(50*Math.PI/180),playerZ=CAMH*camDepth,BASE=SEG*60,STEP=1/30;
 const $=s=>document.querySelector(s);
 const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -98,11 +99,12 @@ const CARS={
   steel:{name:'Steel Runner',speed:1.04,handle:0.98,boost:1.08,off:1.0,built:true},
   ghost:{name:'Neon Ghost',speed:1.11,handle:1.0,boost:0.88,off:1.3,built:true},
   buggy:{name:'Dune Buggy',speed:0.98,handle:1.16,boost:1.06,off:0.4,built:true}};
-const CAR_KEYS=Object.keys(CARS),PICK_KEYS=CAR_KEYS.filter(k=>CARS[k].model||CARS[k].built),AI_KEYS=PICK_KEYS;
+// Every configured car is selectable. Older defaults without a dedicated GLTF/built-in flag still have a procedural SHAPES model.
+const CAR_KEYS=Object.keys(CARS),PICK_KEYS=CAR_KEYS,AI_KEYS=CAR_KEYS;
 const PAINTS=['#ffd23f','#ff7a2f','#ff3b5c','#2fd0c9','#7aa9ff','#a27dff','#9be36b','#f1edff'];
 const HELMS=['#f1edff','#ff3b5c','#2fd0c9','#ffd23f','#111111','#a27dff'];
 me.car='street';me.helmet='#f1edff';
-try{const ct=localStorage.getItem('pumprally-car');if(CARS[ct])me.car=ct;if(!CARS[me.car].model)me.car=PICK_KEYS[0];const hc=localStorage.getItem('pumprally-helmet');if(hc&&/^#[0-9a-f]{6}$/i.test(hc))me.helmet=hc;}catch(e){}
+try{const ct=localStorage.getItem('pumprally-car');if(CARS[ct]&&PICK_KEYS.includes(ct))me.car=ct;if(!PICK_KEYS.includes(me.car))me.car=PICK_KEYS[0];const hc=localStorage.getItem('pumprally-helmet');if(hc&&/^#[0-9a-f]{6}$/i.test(hc))me.helmet=hc;}catch(e){}
 function saveLook(){try{localStorage.setItem('pumprally-color',me.color);localStorage.setItem('pumprally-car',me.car);localStorage.setItem('pumprally-helmet',me.helmet);}catch(e){}}
 function statOf(){return CARS[me.car]||CARS.street;}
 
@@ -478,7 +480,7 @@ function disp(r){
 }
 
 /* ================= rendering ================= */
-const cv=$('#screen'),dpr=Math.min(1.5,window.devicePixelRatio||1);const ctx=cv.getContext('2d');
+const cv=$('#screen'),dpr=Math.min(TOUCH_DEVICE?1:1.35,window.devicePixelRatio||1);const ctx=cv.getContext('2d');
 function resize(){
   const r=$('#view').getBoundingClientRect(),cw=Math.max(1,r.width),ch=Math.max(1,r.height),asp=cw/ch;
   W=Math.round(clamp(H*asp,720,1400));
@@ -490,9 +492,9 @@ function resize(){
 const SC=0.01,RW=13,KCURVE=0.0032;
 let G=null,C3=[];
 /* Graphics quality: ULTRA and HIGH add bloom, filmic grading and edge smoothing on top of the scene; LOW keeps phones smooth. */
-const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+const COARSE=TOUCH_DEVICE;
 let GFX=COARSE?'low':'high';try{const q=localStorage.getItem('hf-gfx');if(!COARSE&&(q==='ultra'||q==='high'||q==='low'))GFX=q;}catch(e){}
-function gfxRatio(){const d=window.devicePixelRatio||1;return GFX==='ultra'?Math.min(1.5,d):GFX==='high'?Math.min(1.15,d):Math.min(COARSE?0.85:1,d);}
+function gfxRatio(){const d=window.devicePixelRatio||1;return GFX==='ultra'?Math.min(1.5,d):GFX==='high'?Math.min(1.15,d):Math.min(COARSE?0.75:1,d);}
 const GradeShader={uniforms:{tDiffuse:{value:null},sat:{value:1.12},vig:{value:0.32},warm:{value:0.02}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'uniform sampler2D tDiffuse;uniform float sat;uniform float vig;uniform float warm;varying vec2 vUv;'+
@@ -2447,14 +2449,14 @@ try{G=initGL();applySceneTheme();setupFX();loadPhotoEnv();}catch(e){console.erro
 if(!G)$('#gl').style.display='none';
 resize();
 /* if racing runs below ~38 frames a second, step the graphics down once so it stays smooth */
-const PERF={acc:0,n:0,done:{}};
+const PERF={acc:0,n:0,down:false};
 function perfWatch(dt){if(!G||!S||state!=='race'||document.hidden)return;PERF.acc+=dt;PERF.n++;if(PERF.n<120)return;const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
-  if(avg>1/34&&GFX!=='low'){setGFX('low');try{renderGfx();}catch(e){}if(S.me)S.me.toasts.push({txt:'PERFORMANCE MODE · SMOOTHER RACING',color:COL.gas,t:2.4});}}
+  if(avg>1/34&&!PERF.down){if(GFX!=='low')setGFX('low');PERF.down=true;DRAW=Math.max(76,Math.round(DRAW*0.74));G.renderer.setPixelRatio(Math.min(COARSE?0.62:0.82,window.devicePixelRatio||1));resize();try{renderGfx();}catch(e){}if(S.me)S.me.toasts.push({txt:'ADAPTIVE PERFORMANCE · LOWER GRAPHICS FOR SMOOTHER RACING',color:COL.gas,t:2.4});}}
 function frame(now){
   if(!cv.isConnected)return; // the page was left (in-site navigation): stop the loop
   const dt=Math.min(0.05,(now-last)/1000);last=now;tClock+=dt;
   perfWatch(dt);
-  const live=S&&state==='race';
+  const live=S&&state==='race'&&!document.hidden;
   if(live||!idleDrawn||now-idleDrawn>=4000){if(G)ctx.clearRect(0,0,W,H);else{ctx.fillStyle=COL.night;ctx.fillRect(0,0,W,H);}}
   if(live){
     if(S.mode==='paid'){stepPaid(dt);readRemotes();}else{if(!S.pausedAt||nr)stepWorld();readRemotes();if(racing()&&!S.pausedAt){updMe(S.me,dt);wpnTick(dt);}}
@@ -2476,7 +2478,10 @@ function frame(now){
     uiT-=dt;if(uiT<=0){uiT=0.5;if(!S)renderBoard([]);}
   }
   try{Sound.tick(S&&state==='race'?S.me:null,dt);}catch(e){}
-  requestAnimationFrame(frame);
+  // Full frame rate is reserved for live racing. The garage/idle preview needs far fewer
+  // frames, and hidden tabs should not keep burning CPU/GPU cycles.
+  if(S&&state==='race'&&!document.hidden)requestAnimationFrame(frame);
+  else setTimeout(()=>requestAnimationFrame(frame),document.hidden||!cv.offsetParent?500:80);
 }
 renderBoard([]);
 requestAnimationFrame(frame);

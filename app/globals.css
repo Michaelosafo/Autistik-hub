@@ -8172,3 +8172,16 @@ body:has(.mood-page) .tik-hello, body:has(.mood-page) .mood-page { background: t
 .sb-top-r.hi{box-shadow:inset 4px 0 0 #16a34a}.sb-top-r.mid{box-shadow:inset 4px 0 0 #F0B90B}.sb-top-r.lo{box-shadow:inset 4px 0 0 #94a3b8}
 .sb-rank{font-weight:900;color:var(--muted)}
 .sb-top-r small{text-align:right}
+
+
+/* AUTISTIK home: cleaner, calmer hero with a responsive type scale and lightweight motion. */
+.lp-hero{position:relative;isolation:isolate;padding-top:clamp(34px,5vw,68px);padding-bottom:clamp(24px,4vw,44px)}
+.lp-hero:before{content:"";position:absolute;z-index:-1;inset:0 0 8%;border-radius:32px;background:radial-gradient(ellipse at 82% 18%,rgba(245,197,24,.12),transparent 48%),linear-gradient(135deg,rgba(255,255,255,.025),transparent 62%);pointer-events:none}
+.lp-hero-copy{min-width:0}
+.lp-hero h1{font-size:clamp(2.35rem,5.1vw,4.25rem);letter-spacing:-.045em;text-wrap:balance}
+.lp-hero p{line-height:1.65}
+.lp-hero-art{border:1px solid var(--line);box-shadow:0 22px 60px rgba(12,10,28,.22);transform:translateZ(0)}
+.lp-ctas .lp-btn{min-height:48px;transition:transform .16s ease,box-shadow .16s ease}
+@media(hover:hover){.lp-ctas .lp-btn:hover{transform:translateY(-2px)}}
+@media(max-width:900px){.lp-hero{gap:20px}.lp-hero-copy{max-width:720px}.lp-hero-art{max-height:260px}}
+@media(prefers-reduced-motion:reduce){.lp-ctas .lp-btn{transition:none}}
