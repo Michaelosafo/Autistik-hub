@@ -2346,9 +2346,14 @@ function firstRun(next){
     overlay.hidden=true;
     overlay.setAttribute('aria-hidden','true');
     overlay.style.setProperty('display','none','important');
-    // Continue on the next frame after the overlay has been removed from layout.
+    $('#launchOv').hidden=true;
     requestAnimationFrame(()=>{
-      try{next();}catch(err){console.error('Hyperfocus launch failed after terms acceptance:',err);}
+      try{next();}catch(err){console.error('Hyperfocus launch failed:',err);}
+      if(!pendingRoom&&!(nr&&state==='lobby')&&!(PD.entry&&PD.entry.room&&ONSITE())){
+        $('#launchOv').hidden=true;
+        $('#homeOv').hidden=false;
+        wizHome();
+      }
       overlay.hidden=true;
       overlay.style.setProperty('display','none','important');
     });
@@ -2357,16 +2362,13 @@ function firstRun(next){
   overlay.removeAttribute('aria-hidden');
   overlay.style.removeProperty('display');
   accept.onclick=(event)=>{
-    event.preventDefault();
-    event.stopPropagation();
+    event.preventDefault();event.stopPropagation();
     try{localStorage.setItem('hf-agree','1');localStorage.setItem('hf-agree-at',new Date().toISOString());}catch(e){}
     closeAgreement();
   };
   decline.onclick=(event)=>{
-    event.preventDefault();
-    event.stopPropagation();
-    overlay.hidden=true;
-    overlay.style.setProperty('display','none','important');
+    event.preventDefault();event.stopPropagation();
+    overlay.hidden=true;overlay.style.setProperty('display','none','important');
     exitImmersive();
   };
 }
