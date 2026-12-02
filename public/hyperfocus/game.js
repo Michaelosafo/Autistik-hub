@@ -2341,13 +2341,17 @@ function exitImmersive(){
 /* first time on this phone: accept the privacy policy and terms, then pick Tilt or Touch steering */
 const FIRST={get agreed(){try{return localStorage.getItem('hf-agree')==='1';}catch(e){return true;}},get steer(){try{return localStorage.getItem('hf-steer')||'';}catch(e){return 'touch';}}};
 function firstRun(next){
+  // Require an explicit decision on every fresh game launch, then continue exactly once.
   $('#agreeOv').hidden=false;
-    $('#bAgree').onclick=()=>{try{localStorage.setItem('hf-agree','1');localStorage.setItem('hf-agree-at',new Date().toISOString());}catch(e){}$('#agreeOv').hidden=true;firstRun(next);};
-    $('#bDisagree').onclick=()=>{$('#agreeOv').hidden=true;exitImmersive();};return;}
-  if(false){$('#steerOv').hidden=false;
-    const pick=m=>{try{localStorage.setItem('hf-steer',m);}catch(e){}$('#steerOv').hidden=true;if(m==='tilt'&&!tiltOn)$('#bTilt').click();if(m==='touch'&&tiltOn)$('#bTilt').click();next();};
-    $('#bSteerTilt').onclick=()=>pick('tilt');$('#bSteerTouch').onclick=()=>pick('touch');return;}
-  next();
+  $('#bAgree').onclick=()=>{
+    try{localStorage.setItem('hf-agree','1');localStorage.setItem('hf-agree-at',new Date().toISOString());}catch(e){}
+    $('#agreeOv').hidden=true;
+    next();
+  };
+  $('#bDisagree').onclick=()=>{
+    $('#agreeOv').hidden=true;
+    exitImmersive();
+  };
 }
 $('#bLaunch').onclick=()=>{enterImmersive(true);firstRun(launchGame);};
 function launchGame(){if(nr&&state==='lobby'){showLobby();return;}if(PD.entry&&PD.entry.room&&ONSITE()){pdWait();return;}$('#homeOv').hidden=false;
