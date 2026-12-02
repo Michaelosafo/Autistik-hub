@@ -111,7 +111,8 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
 <script>
 const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoZ2t2dGhjd2Z1bGxpaGdmeHltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjUxNDksImV4cCI6MjEwNzUwMTE0OX0.-ygv4Dz3CRXcPWbgO7FFA_1pzoTWgiIl0SRJpDmgr0I';
-// Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.\nconst supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+// Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.\n// Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.
+const supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 let scene, camera, renderer, car, aiCars = [];
 let selectedCar = 0, selectedPark = 0;
@@ -280,13 +281,14 @@ function setVolume() {
 
 // UI
 function agreeTerms() {
-  localStorage.setItem('termsAgreed', 'true');
-  document.getElementById('termsModal').style.display = 'none';
-  document.getElementById('mainMenu').style.display = 'block';
+  try { localStorage.setItem('termsAgreed', 'true'); } catch (e) {}
+  const terms = document.getElementById('termsModal');
+  const menu = document.getElementById('mainMenu');
+  if (terms) { terms.hidden = true; terms.style.setProperty('display', 'none', 'important'); }
+  if (menu) { menu.hidden = false; menu.style.setProperty('display', 'block', 'important'); }
+  document.body.classList.add('menu-open');
 }
-function showFullTerms() {
-  alert('Full Terms & Privacy:\n\nThis game is for entertainment and high-energy racing. Multiplayer rooms are temporary. No personal data is sold. Cars and assets use free/open models or procedural generation. Designed with focus and intensity in mind.');
-}
+function showFullTerms() { window.location.href = '/terms'; }
 function showGarage() { document.getElementById('garagePanel').style.display = 'block'; }
 function showParks() { document.getElementById('parksPanel').style.display = 'block'; }
 function showMultiplayer() { document.getElementById('multiPanel').style.display = 'block'; }
@@ -305,6 +307,7 @@ function selectPark(i) {
   scene.background = i === 3 ? new THREE.Color(0x000022) : new THREE.Color(0x87ceeb);
 }
 async function createRoom() {
+  if (!supabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
   const code = Math.random().toString(36).substring(2, 8).toUpperCase();
   const { data, error } = await supabase.from('racing_rooms').insert({ code, host_id: 'player', players: ['You'], status: 'waiting' }).select().single();
   if (error) { alert('Error creating room: ' + error.message); return; }
@@ -326,6 +329,7 @@ function sendInvite() {
   navigator.clipboard.writeText(link).then(() => alert('Invite link copied: ' + link));
 }
 async function joinRoom() {
+  if (!supabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
   const code = document.getElementById('joinCode').value.trim().toUpperCase();
   if (!code) return;
   const { data, error } = await supabase.from('racing_rooms').select().eq('code', code).single();
@@ -345,7 +349,7 @@ function showNotification(msg) {
   setTimeout(() => n.style.display = 'none', 3500);
 }
 function setGraphics() {
-  renderer.shadowMap.enabled = document.getElementById('graphics').value !== 'low';
+  if (renderer) renderer.shadowMap.enabled = document.getElementById('graphics').value !== 'low';
 }
 function startRace() {
   document.getElementById('mainMenu').style.display = 'none';
@@ -363,11 +367,14 @@ function exitRace() {
   camera.position.set(0,6,18);
 }
 
-if (localStorage.getItem('termsAgreed') === 'true') {
-  document.getElementById('termsModal').style.display = 'none';
-  document.getElementById('mainMenu').style.display = 'block';
-}
-initThree();
+try {
+  if (localStorage.getItem('termsAgreed') === 'true') {
+    document.getElementById('termsModal').style.display = 'none';
+    document.getElementById('mainMenu').style.display = 'block';
+  }
+} catch (e) {}
+// Keep the menu usable even when WebGL is unavailable on a device.
+try { initThree(); } catch (err) { console.error('Hyper Racing graphics unavailable:', err); }
 
 // Auto-join from URL
 const params = new URLSearchParams(window.location.search);
