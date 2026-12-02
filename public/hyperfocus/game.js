@@ -2341,15 +2341,32 @@ function exitImmersive(){
 /* first time on this phone: accept the privacy policy and terms, then pick Tilt or Touch steering */
 const FIRST={get agreed(){try{return localStorage.getItem('hf-agree')==='1';}catch(e){return true;}},get steer(){try{return localStorage.getItem('hf-steer')||'';}catch(e){return 'touch';}}};
 function firstRun(next){
-  // Require an explicit decision on every fresh game launch, then continue exactly once.
-  $('#agreeOv').hidden=false;
-  $('#bAgree').onclick=()=>{
-    try{localStorage.setItem('hf-agree','1');localStorage.setItem('hf-agree-at',new Date().toISOString());}catch(e){}
-    $('#agreeOv').hidden=true;
-    next();
+  const overlay=$('#agreeOv'),accept=$('#bAgree'),decline=$('#bDisagree');
+  const closeAgreement=()=>{
+    overlay.hidden=true;
+    overlay.setAttribute('aria-hidden','true');
+    overlay.style.setProperty('display','none','important');
+    // Continue on the next frame after the overlay has been removed from layout.
+    requestAnimationFrame(()=>{
+      try{next();}catch(err){console.error('Hyperfocus launch failed after terms acceptance:',err);}
+      overlay.hidden=true;
+      overlay.style.setProperty('display','none','important');
+    });
   };
-  $('#bDisagree').onclick=()=>{
-    $('#agreeOv').hidden=true;
+  overlay.hidden=false;
+  overlay.removeAttribute('aria-hidden');
+  overlay.style.removeProperty('display');
+  accept.onclick=(event)=>{
+    event.preventDefault();
+    event.stopPropagation();
+    try{localStorage.setItem('hf-agree','1');localStorage.setItem('hf-agree-at',new Date().toISOString());}catch(e){}
+    closeAgreement();
+  };
+  decline.onclick=(event)=>{
+    event.preventDefault();
+    event.stopPropagation();
+    overlay.hidden=true;
+    overlay.style.setProperty('display','none','important');
     exitImmersive();
   };
 }
