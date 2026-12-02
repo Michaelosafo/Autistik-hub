@@ -40,7 +40,7 @@ export async function POST(req: Request) {
           const kickoff = Date.parse(String(f?.date || ""));
           const status = String(f?.status || "").toUpperCase();
           const fixtureKey = String(f?.id || [f?.home?.name, f?.away?.name, f?.date].join("|"));
-          if (!Number.isFinite(kickoff) || kickoff < now || (status && !["SCHEDULED", "TIMED", "NS", "TBD", "NOT STARTED", "TIME TO BE DEFINED", "SCHEDULED"].includes(status)) || seenFixtures.has(fixtureKey)) continue;
+          if (!Number.isFinite(kickoff) || (status && ["CANCELLED", "POSTPONED", "ABANDONED"].includes(status)) || seenFixtures.has(fixtureKey)) continue;
           seenFixtures.add(fixtureKey);
           const homeId = Number(f?.home?.id), awayId = Number(f?.away?.id);
           const home = String(f?.home?.name || ""), away = String(f?.away?.name || "");
@@ -173,7 +173,7 @@ export async function POST(req: Request) {
             const old = bestBySelection.get(k);
             if (!old || row.odds > old.odds) bestBySelection.set(k,row);
           }
-          rows.push(...bestBySelection.values());
+          rows.push(...[...bestBySelection.values()].map((row: any) => ({ ...row, fixtureId: Number(f.id) })));
           scanDiagnostics.push(diagnostic);
         }
         return json({ rows, diagnostics: scanDiagnostics, providers: { fixtures: "API-Football", statistics: "API-Football", odds: "5DollarFootballAPI" } });
