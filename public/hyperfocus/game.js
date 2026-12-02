@@ -2481,7 +2481,7 @@ function frame(now){
   // Full frame rate is reserved for live racing. The garage/idle preview needs far fewer
   // frames, and hidden tabs should not keep burning CPU/GPU cycles.
   if(S&&state==='race'&&!document.hidden)requestAnimationFrame(frame);
-  else setTimeout(()=>requestAnimationFrame(frame),document.hidden?500:80);
+  else setTimeout(()=>requestAnimationFrame(frame),document.hidden||!cv.offsetParent?500:80);
 }
 renderBoard([]);
 requestAnimationFrame(frame);
