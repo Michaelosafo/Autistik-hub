@@ -328,7 +328,7 @@ function startRace(mode,tok,go,seedStr){
   document.body.classList.add('racing');
   $('#pads').hidden=false;$('#tradePads').hidden=mode!=='real';
   {const fc=$('#feed').closest('.card');if(fc)fc.hidden=mode==='fun';}$('#wpnPads').hidden=false;$('#wpnPads').style.bottom=mode==='real'?'196px':'';
-  $('#padGas').textContent=mode==='token'?'BUY':mode==='real'?'NITRO':'GAS';$('#padBrake').textContent=mode==='token'?'SELL':'BRAKE';
+  $('#padGas').innerHTML=mode==='token'?'↗':mode==='real'?'⚡':'▲';$('#padGas').setAttribute('aria-label',mode==='token'?'Buy and accelerate':mode==='real'?'Nitro acceleration':'Accelerate');$('#padBrake').textContent=mode==='token'?'SELL':'BRAKE';
   $('#keyHint').innerHTML=(mode==='fun'?'<b>← →</b> steer · <b>Space / ↑</b> GAS · <b>↓</b> brake':'<b>← →</b> steer · <b>Space / ↑</b> buy (boost) · <b>↓</b> sell')+' · <b>F</b> rocket · <b>B</b> bomb · <b>V</b> blades · <b>G</b> shield';
   $('#wireH').textContent=mode==='fun'?'Market wire':mode==='real'?`$${w.mk.sym} live trades`:`${tok} onchain wire`;
   state='race';
@@ -2118,7 +2118,7 @@ async function startPaidRace(v){
   ['homeOv','lobbyOv','endOv','paidOv','scanOv'].forEach(id=>$('#'+id).hidden=true);
   if(!immersive())enterImmersive(false);
   document.body.classList.add('racing');$('#pads').hidden=false;$('#tradePads').hidden=true;$('#wpnPads').hidden=true;
-  $('#padGas').textContent='NITRO';$('#padBrake').textContent='BRAKE';
+  $('#padGas').innerHTML='⚡';$('#padGas').setAttribute('aria-label','Nitro acceleration');$('#padBrake').textContent='BRAKE';
   {const fc=$('#feed').closest('.card');if(fc)fc.hidden=false;}
   state='race';
   try{if(nr){nr.leave().catch(()=>{});nr=null;}if(room)nr=await room.join('paid-'+v.room.id);}catch(e){nr=null;}
@@ -2276,7 +2276,7 @@ addEventListener('keydown',e=>{if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.t
 addEventListener('keyup',e=>{const k=KEYS[e.code];if(k&&S)S.me.inp[k]=0;});
 const WKEYS={KeyF:'r',Enter:'r',KeyB:'b',KeyV:'s',KeyQ:'s',KeyG:'e'};
 addEventListener('keydown',e=>{if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const k=WKEYS[e.code];if(k&&S&&state==='race'&&!e.repeat){wpnUse(k);e.preventDefault();}});
-const wp=$('#wpnPads');if(wp&&!$('#wShield')){const b=document.createElement('button');b.id='wShield';b.type='button';b.className='wpnb';b.setAttribute('aria-label','Activate EMP shield (G)');b.innerHTML='🛡️<small>SHIELD · G</small>';wp.appendChild(b);}
+const wp=$('#wpnPads');if(wp&&!$('#wShield')){const b=document.createElement('button');b.id='wShield';b.type='button';b.className='wpnb';b.setAttribute('aria-label','Activate EMP shield (G)');b.innerHTML='🛡️';wp.appendChild(b);}
  [['#wRocket','r'],['#wBomb','b'],['#wBlade','s'],['#wShield','e']].forEach(([id,k])=>{const b=$(id);if(!b)return;b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');wpnUse(k);});
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>b.classList.remove('on')));b.addEventListener('contextmenu',e=>e.preventDefault());});
 $('#pads').querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;
