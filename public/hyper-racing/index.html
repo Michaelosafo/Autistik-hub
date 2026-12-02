@@ -36,17 +36,9 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
 <body>
 <canvas id="canvas"></canvas>
 <div class="ui">
-  <div id="termsModal" class="modal">
-    <div class="modal-content">
-      <h2>Terms & Privacy</h2>
-      <p>Welcome to Autistik & Hyper Racing! By continuing you agree to the terms and privacy policy. This is a high-energy racing experience. Multiplayer uses temporary room data. Minimal data is stored. Full terms available in Settings.</p>
-      <button class="btn" id="agreeBtn" type="button" onclick="return window.acceptHyperRacingTerms(event)" onpointerup="window.acceptHyperRacingTerms(event)" ontouchend="window.acceptHyperRacingTerms(event)">I Agree & Continue</button>
-      <a class="btn secondary" href="/terms" style="display:inline-block;text-decoration:none">Read Full Terms</a>
-      <a class="btn secondary" href="/privacy" style="display:inline-block;text-decoration:none">Privacy Policy</a>
-    </div>
-  </div>
+  <!-- The game menu now opens directly. Full Terms & Privacy remain available in Settings. -->
 
-  <div id="mainMenu" class="menu" style="display:none;">
+  <div id="mainMenu" class="menu" style="display:block;">
     <h1>Autistik & Hyper Racing</h1>
     <button class="btn menu-btn" onclick="showGarage()">Garage</button>
     <button class="btn menu-btn" onclick="showParks()">Parks & Tracks</button>
@@ -384,12 +376,9 @@ function exitRace() {
   camera.position.set(0,6,18);
 }
 
-try {
-  if (localStorage.getItem('termsAgreed') === 'true') {
-    document.getElementById('termsModal').style.display = 'none';
-    document.getElementById('mainMenu').style.display = 'block';
-  }
-} catch (e) {}
+// Always enter at the game menu. Terms and Privacy remain accessible from Settings. 
+const initialMenu = document.getElementById('mainMenu');
+if (initialMenu) initialMenu.style.display = 'block';
 // Keep the menu usable even when WebGL is unavailable on a device.
 try { initThree(); } catch (err) { console.error('Hyper Racing graphics unavailable:', err); }
 
