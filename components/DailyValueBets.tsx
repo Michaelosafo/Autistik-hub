@@ -206,7 +206,7 @@ export default function DailyValueBets() {
   const pending = scored.filter(x => x.outcome === "PENDING").length;
   const disagreementMatches = prepared.filter(match => match.markets.some((row: any) => Number(row.counterMarketAnalysis?.gapPoints || 0) >= minGap));
   const visibleMatches = activeSession === "disagreement" ? disagreementMatches : prepared;
-  const matchesToShow = showAllMarkets ? visibleMatches : visibleMatches.map(match => ({
+  const matchesToShow = showAllMarkets || activeSession === "positive" ? visibleMatches : visibleMatches.map(match => ({
     ...match,
     markets: match.markets.slice(0, 1)
   }));
