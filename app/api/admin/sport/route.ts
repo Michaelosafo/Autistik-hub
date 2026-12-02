@@ -220,7 +220,6 @@ export async function POST(req: Request) {
         let updated = 0;
         for (const match of matches) {
           const status = String(match.status || "");
-          const finished = /\b(finished|full.?time|after extra time|penalties|ft|aet|pen)\b/i.test(status);
           const { error } = await supabaseService().from("sport_value_scans").update({
             actual_score: match.score || null,
             actual_status: status,
