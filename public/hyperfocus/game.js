@@ -1,7 +1,8 @@
 /* Hyperfocus GP: the 3D race. Built from the game source. */
 (function(){
 /* ================= constants ================= */
-let W=960;const H=540,SEG=200,RUMBLE=3,ROADW=2000,CAMH=1000,DRAW=160,LANES=3,CARW=380;
+const TOUCH_DEVICE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+let W=960;const H=540,SEG=200,RUMBLE=3,ROADW=2000,CAMH=1000,LANES=3,CARW=380;let DRAW=TOUCH_DEVICE?112:160;
 const camDepth=1/Math.tan(50*Math.PI/180),playerZ=CAMH*camDepth,BASE=SEG*60,STEP=1/30;
 const $=s=>document.querySelector(s);
 const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -479,7 +480,7 @@ function disp(r){
 }
 
 /* ================= rendering ================= */
-const cv=$('#screen'),dpr=Math.min(1.5,window.devicePixelRatio||1);const ctx=cv.getContext('2d');
+const cv=$('#screen'),dpr=Math.min(TOUCH_DEVICE?1:1.35,window.devicePixelRatio||1);const ctx=cv.getContext('2d');
 function resize(){
   const r=$('#view').getBoundingClientRect(),cw=Math.max(1,r.width),ch=Math.max(1,r.height),asp=cw/ch;
   W=Math.round(clamp(H*asp,720,1400));
@@ -491,9 +492,9 @@ function resize(){
 const SC=0.01,RW=13,KCURVE=0.0032;
 let G=null,C3=[];
 /* Graphics quality: ULTRA and HIGH add bloom, filmic grading and edge smoothing on top of the scene; LOW keeps phones smooth. */
-const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+const COARSE=TOUCH_DEVICE;
 let GFX=COARSE?'low':'high';try{const q=localStorage.getItem('hf-gfx');if(!COARSE&&(q==='ultra'||q==='high'||q==='low'))GFX=q;}catch(e){}
-function gfxRatio(){const d=window.devicePixelRatio||1;return GFX==='ultra'?Math.min(1.5,d):GFX==='high'?Math.min(1.15,d):Math.min(COARSE?0.85:1,d);}
+function gfxRatio(){const d=window.devicePixelRatio||1;return GFX==='ultra'?Math.min(1.5,d):GFX==='high'?Math.min(1.15,d):Math.min(COARSE?0.75:1,d);}
 const GradeShader={uniforms:{tDiffuse:{value:null},sat:{value:1.12},vig:{value:0.32},warm:{value:0.02}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'uniform sampler2D tDiffuse;uniform float sat;uniform float vig;uniform float warm;varying vec2 vUv;'+
@@ -2448,9 +2449,9 @@ try{G=initGL();applySceneTheme();setupFX();loadPhotoEnv();}catch(e){console.erro
 if(!G)$('#gl').style.display='none';
 resize();
 /* if racing runs below ~38 frames a second, step the graphics down once so it stays smooth */
-const PERF={acc:0,n:0,done:{}};
+const PERF={acc:0,n:0,down:false};
 function perfWatch(dt){if(!G||!S||state!=='race'||document.hidden)return;PERF.acc+=dt;PERF.n++;if(PERF.n<120)return;const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
-  if(avg>1/34&&GFX!=='low'){setGFX('low');try{renderGfx();}catch(e){}if(S.me)S.me.toasts.push({txt:'PERFORMANCE MODE · SMOOTHER RACING',color:COL.gas,t:2.4});}}
+  if(avg>1/34&&!PERF.down){if(GFX!=='low')setGFX('low');PERF.down=true;DRAW=Math.max(76,Math.round(DRAW*0.74));G.renderer.setPixelRatio(Math.min(COARSE?0.62:0.82,window.devicePixelRatio||1));resize();try{renderGfx();}catch(e){}if(S.me)S.me.toasts.push({txt:'ADAPTIVE PERFORMANCE · LOWER GRAPHICS FOR SMOOTHER RACING',color:COL.gas,t:2.4});}}
 function frame(now){
   if(!cv.isConnected)return; // the page was left (in-site navigation): stop the loop
   const dt=Math.min(0.05,(now-last)/1000);last=now;tClock+=dt;
