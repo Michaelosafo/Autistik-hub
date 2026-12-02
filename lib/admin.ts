@@ -1,4 +1,4 @@
-import { supabaseServer } from "@/lib/supabase/server";
+import { accountState, supabaseServer } from "@/lib/supabase/server";
 
 /**
  * Where the visitor stands with the admin area. The database decides (supabase/admin-lock.sql):
@@ -12,9 +12,9 @@ export type AdminState = { owner: boolean; admin: boolean; helper: boolean; staf
 export async function adminState(): Promise<AdminState> {
   const none = { owner: false, admin: false, helper: false, staff: false };
   try {
-    const sb = supabaseServer();
-    const { data: { user } } = await sb.auth.getUser();
+    const { user } = await accountState();
     if (!user) return none;
+    const sb = supabaseServer();
     const [{ data: owner }, { data: admin }, { data: helper }, { data: staff }] = await Promise.all([sb.rpc("is_owner"), sb.rpc("is_admin"), sb.rpc("is_helper"), sb.rpc("is_staff")]);
     const isAdmin = owner === true && admin === true;
     return { owner: owner === true, admin: isAdmin, helper: helper === true, staff: isAdmin || staff === true };
