@@ -9,9 +9,9 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; color: #fff; overflow: hidden; }
 #canvas { display: block; width: 100vw; height: 100vh; }
-.ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.ui { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: auto; z-index: 1000; }
 .ui > * { pointer-events: auto; }
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; z-index: 99999; pointer-events: auto; touch-action: manipulation; }
 .modal-content { background: #1a1a2e; padding: 30px; border-radius: 15px; max-width: 520px; width: 90%; box-shadow: 0 0 40px rgba(0,255,255,0.4); }
 .modal h2 { color: #00ffff; margin-bottom: 15px; }
 .modal p { margin-bottom: 20px; line-height: 1.5; color: #ddd; }
@@ -40,7 +40,7 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
     <div class="modal-content">
       <h2>Terms & Privacy</h2>
       <p>Welcome to Autistik & Hyper Racing! By continuing you agree to the terms and privacy policy. This is a high-energy racing experience. Multiplayer uses temporary room data. Minimal data is stored. Full terms available in Settings.</p>
-      <button class="btn" id="agreeBtn" type="button" onclick="window.acceptHyperRacingTerms(event)">I Agree & Continue</button>
+      <button class="btn" id="agreeBtn" type="button" onclick="return window.acceptHyperRacingTerms(event)" onpointerup="window.acceptHyperRacingTerms(event)" ontouchend="window.acceptHyperRacingTerms(event)">I Agree & Continue</button>
       <a class="btn secondary" href="/terms" style="display:inline-block;text-decoration:none">Read Full Terms</a>
       <a class="btn secondary" href="/privacy" style="display:inline-block;text-decoration:none">Privacy Policy</a>
     </div>
@@ -288,28 +288,22 @@ window.acceptHyperRacingTerms = function (event) {
   try { sessionStorage.setItem('termsAgreed', 'true'); } catch (e) {}
   const terms = document.getElementById('termsModal');
   const menu = document.getElementById('mainMenu');
-  if (terms) {
-    terms.hidden = true;
-    terms.style.setProperty('display', 'none', 'important');
-    terms.style.setProperty('visibility', 'hidden', 'important');
-    terms.style.setProperty('pointer-events', 'none', 'important');
-    terms.setAttribute('aria-hidden', 'true');
-  }
+  // Remove the blocking overlay entirely so it cannot intercept taps on mobile.
+  if (terms) terms.remove();
   if (menu) {
     menu.hidden = false;
-    menu.style.setProperty('display', 'block', 'important');
-    menu.style.setProperty('visibility', 'visible', 'important');
-    menu.style.setProperty('pointer-events', 'auto', 'important');
-    menu.style.setProperty('z-index', '1001', 'important');
+    menu.style.cssText += ';display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:100000!important;';
     menu.setAttribute('aria-hidden', 'false');
   }
   document.body.classList.add('menu-open');
   return false;
 };
-document.addEventListener('click', function (event) {
-  const button = event.target && event.target.closest ? event.target.closest('#agreeBtn') : null;
-  if (button) window.acceptHyperRacingTerms(event);
-}, true);
+['click', 'pointerup', 'touchend'].forEach(function (eventName) {
+  document.addEventListener(eventName, function (event) {
+    const button = event.target && event.target.closest ? event.target.closest('#agreeBtn') : null;
+    if (button) window.acceptHyperRacingTerms(event);
+  }, { capture: true, passive: false });
+});
 function agreeTerms(event) { return window.acceptHyperRacingTerms(event); }
 function showFullTerms() { window.location.href = '/terms'; }
 function showGarage() { document.getElementById('garagePanel').style.display = 'block'; }
