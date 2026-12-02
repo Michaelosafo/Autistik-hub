@@ -104,7 +104,7 @@ const CAR_KEYS=Object.keys(CARS),PICK_KEYS=CAR_KEYS,AI_KEYS=CAR_KEYS;
 const PAINTS=['#ffd23f','#ff7a2f','#ff3b5c','#2fd0c9','#7aa9ff','#a27dff','#9be36b','#f1edff'];
 const HELMS=['#f1edff','#ff3b5c','#2fd0c9','#ffd23f','#111111','#a27dff'];
 me.car='street';me.helmet='#f1edff';
-try{const ct=localStorage.getItem('pumprally-car');if(CARS[ct])me.car=ct;if(!CARS[me.car].model)me.car=PICK_KEYS[0];const hc=localStorage.getItem('pumprally-helmet');if(hc&&/^#[0-9a-f]{6}$/i.test(hc))me.helmet=hc;}catch(e){}
+try{const ct=localStorage.getItem('pumprally-car');if(CARS[ct]&&PICK_KEYS.includes(ct))me.car=ct;if(!PICK_KEYS.includes(me.car))me.car=PICK_KEYS[0];const hc=localStorage.getItem('pumprally-helmet');if(hc&&/^#[0-9a-f]{6}$/i.test(hc))me.helmet=hc;}catch(e){}
 function saveLook(){try{localStorage.setItem('pumprally-color',me.color);localStorage.setItem('pumprally-car',me.car);localStorage.setItem('pumprally-helmet',me.helmet);}catch(e){}}
 function statOf(){return CARS[me.car]||CARS.street;}
 
@@ -2478,7 +2478,10 @@ function frame(now){
     uiT-=dt;if(uiT<=0){uiT=0.5;if(!S)renderBoard([]);}
   }
   try{Sound.tick(S&&state==='race'?S.me:null,dt);}catch(e){}
-  requestAnimationFrame(frame);
+  // Full frame rate is reserved for live racing. The garage/idle preview needs far fewer
+  // frames, and hidden tabs should not keep burning CPU/GPU cycles.
+  if(S&&state==='race'&&!document.hidden)requestAnimationFrame(frame);
+  else setTimeout(()=>requestAnimationFrame(frame),document.hidden?500:80);
 }
 renderBoard([]);
 requestAnimationFrame(frame);
