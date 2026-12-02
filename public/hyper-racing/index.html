@@ -41,7 +41,7 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
       <h2>Terms & Privacy</h2>
       <p>Welcome to Autistik & Hyper Racing! By continuing you agree to the terms and privacy policy. This is a high-energy racing experience. Multiplayer uses temporary room data. Minimal data is stored. Full terms available in Settings.</p>
       <button class="btn" onclick="agreeTerms()">I Agree & Continue</button>
-      <button class="btn secondary" onclick="showFullTerms()">Read Full Terms</button>
+      <a class="btn secondary" href="/terms" style="display:inline-block;text-decoration:none">Read Full Terms</a>\n      <a class="btn secondary" href="/privacy" style="display:inline-block;text-decoration:none">Privacy Policy</a>
     </div>
   </div>
 
@@ -111,7 +111,7 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
 <script>
 const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoZ2t2dGhjd2Z1bGxpaGdmeHltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjUxNDksImV4cCI6MjEwNzUwMTE0OX0.-ygv4Dz3CRXcPWbgO7FFA_1pzoTWgiIl0SRJpDmgr0I';
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.\nconst supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 let scene, camera, renderer, car, aiCars = [];
 let selectedCar = 0, selectedPark = 0;
