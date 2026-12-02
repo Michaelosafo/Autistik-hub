@@ -40,22 +40,23 @@ function settle(row: any, match: RatedMatch): "WON" | "LOST" | "PUSH" | "PENDING
     const yes = h > 0 && a > 0;
     return (/\bno\b/i.test(selection) ? !yes : yes) ? "WON" : "LOST";
   }
-  const totalPick = selection.match(/^(over|under)\s+(\d+(?:\.\d+)?)$/i);
+  const totalPick = selection.match(/^(over|under)\s+(\d+(?:\.\d+)?)/i);
   if (totalPick) {
     const line = Number(totalPick[2]);
     if (total === line) return "PUSH";
     return (totalPick[1].toLowerCase() === "over" ? total > line : total < line) ? "WON" : "LOST";
   }
-  const handicap = selection.match(/^(home|away)\s+([+-]\d+(?:\.\d+)?)$/i);
+  const handicap = selection.match(/^(home|away)\s+([+-]\d+(?:\.\d+)?)/i);
   if (handicap) {
-    const value = (handicap[1].toLowerCase() === "home" ? h : a) + Number(handicap[2]) - (handicap[1].toLowerCase() === "home" ? a : h);
-    return value === 0 ? "PUSH" : value > 0 ? "WON" : "LOST";
+    const homePick = handicap[1].toLowerCase() === "home";
+    const adjusted = (homePick ? h - a : a - h) + Number(handicap[2]);
+    return adjusted === 0 ? "PUSH" : adjusted > 0 ? "WON" : "LOST";
   }
   const result = h > a ? "home" : a > h ? "away" : "draw";
   const s = selection.toLowerCase();
-  const won = s === "1" || s === "home" || s === match.fixture.home.name.toLowerCase() ? result === "home"
-    : s === "2" || s === "away" || s === match.fixture.away.name.toLowerCase() ? result === "away"
-    : s === "x" || s === "draw" ? result === "draw" : null;
+  const won = /^(home win|home\s*\(1\)|1\b)/i.test(s) || s === "home" || s === match.fixture.home.name.toLowerCase() ? result === "home"
+    : /^(away win|away\s*\(2\)|2\b)/i.test(s) || s === "away" || s === match.fixture.away.name.toLowerCase() ? result === "away"
+    : /^(draw|the draw|x\b)/i.test(s) ? result === "draw" : null;
   return won == null ? "N/A" : won ? "WON" : "LOST";
 }
 
