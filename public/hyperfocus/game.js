@@ -98,7 +98,8 @@ const CARS={
   steel:{name:'Steel Runner',speed:1.04,handle:0.98,boost:1.08,off:1.0,built:true},
   ghost:{name:'Neon Ghost',speed:1.11,handle:1.0,boost:0.88,off:1.3,built:true},
   buggy:{name:'Dune Buggy',speed:0.98,handle:1.16,boost:1.06,off:0.4,built:true}};
-const CAR_KEYS=Object.keys(CARS),PICK_KEYS=CAR_KEYS.filter(k=>CARS[k].model||CARS[k].built),AI_KEYS=PICK_KEYS;
+// Every configured car is selectable. Older defaults without a dedicated GLTF/built-in flag still have a procedural SHAPES model.
+const CAR_KEYS=Object.keys(CARS),PICK_KEYS=CAR_KEYS,AI_KEYS=CAR_KEYS;
 const PAINTS=['#ffd23f','#ff7a2f','#ff3b5c','#2fd0c9','#7aa9ff','#a27dff','#9be36b','#f1edff'];
 const HELMS=['#f1edff','#ff3b5c','#2fd0c9','#ffd23f','#111111','#a27dff'];
 me.car='street';me.helmet='#f1edff';
