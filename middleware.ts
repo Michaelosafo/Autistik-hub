@@ -13,9 +13,15 @@ import { APP_BLOCKED_API, APP_COOKIE, APP_MONEY, appBlocked, fromAndroidApp } fr
 export async function middleware(request: NextRequest) {
   const nonce = makeNonce();
   const { enforced, reportOnly } = buildCsp(nonce);
+  // Static Hyper Racing HTML cannot receive Next.js script nonces. Its own scripts
+  // must be allowed by origin, while the rest of the site keeps strict-dynamic.
+  const isHyperRacing = request.nextUrl.pathname === "/hyper-racing" || request.nextUrl.pathname.startsWith("/hyper-racing/");
+  const pageCsp = isHyperRacing
+    ? enforced.replace("'strict-dynamic'", "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com")
+    : enforced;
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
-  headers.set("content-security-policy", enforced);
+  headers.set("content-security-policy", pageCsp);
   const next = () => NextResponse.next({ request: { headers } });
   // Opened by the Google Play app: remember it (the app's later pages don't carry the referrer).
   const inApp = fromAndroidApp(request.headers.get("referer"));
@@ -24,7 +30,7 @@ export async function middleware(request: NextRequest) {
   if (inApp && request.cookies.get(APP_COOKIE)?.value !== "android") { request.cookies.set(APP_COOKIE, "android"); headers.set("cookie", request.cookies.toString()); }
   const finish = (r: NextResponse) => {
     if (inApp && request.cookies.get(APP_COOKIE)?.value !== "android") r.cookies.set(APP_COOKIE, "android", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: true });
-    r.headers.set("Content-Security-Policy", enforced);
+    r.headers.set("Content-Security-Policy", pageCsp);
     r.headers.set("Content-Security-Policy-Report-Only", reportOnly);
     return r;
   };
