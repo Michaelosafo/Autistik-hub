@@ -40,7 +40,7 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
     <div class="modal-content">
       <h2>Terms & Privacy</h2>
       <p>Welcome to Autistik & Hyper Racing! By continuing you agree to the terms and privacy policy. This is a high-energy racing experience. Multiplayer uses temporary room data. Minimal data is stored. Full terms available in Settings.</p>
-      <button class="btn" onclick="agreeTerms()">I Agree & Continue</button>
+      <button class="btn" id="agreeBtn" type="button" onclick="window.acceptHyperRacingTerms(event)">I Agree & Continue</button>
       <a class="btn secondary" href="/terms" style="display:inline-block;text-decoration:none">Read Full Terms</a>
       <a class="btn secondary" href="/privacy" style="display:inline-block;text-decoration:none">Privacy Policy</a>
     </div>
@@ -281,14 +281,36 @@ function setVolume() {
 }
 
 // UI
-function agreeTerms() {
+// One synchronous acceptance handler for inline taps and delegated mobile clicks.
+window.acceptHyperRacingTerms = function (event) {
+  if (event) { event.preventDefault(); event.stopPropagation(); }
   try { localStorage.setItem('termsAgreed', 'true'); } catch (e) {}
+  try { sessionStorage.setItem('termsAgreed', 'true'); } catch (e) {}
   const terms = document.getElementById('termsModal');
   const menu = document.getElementById('mainMenu');
-  if (terms) { terms.hidden = true; terms.style.setProperty('display', 'none', 'important'); }
-  if (menu) { menu.hidden = false; menu.style.setProperty('display', 'block', 'important'); }
+  if (terms) {
+    terms.hidden = true;
+    terms.style.setProperty('display', 'none', 'important');
+    terms.style.setProperty('visibility', 'hidden', 'important');
+    terms.style.setProperty('pointer-events', 'none', 'important');
+    terms.setAttribute('aria-hidden', 'true');
+  }
+  if (menu) {
+    menu.hidden = false;
+    menu.style.setProperty('display', 'block', 'important');
+    menu.style.setProperty('visibility', 'visible', 'important');
+    menu.style.setProperty('pointer-events', 'auto', 'important');
+    menu.style.setProperty('z-index', '1001', 'important');
+    menu.setAttribute('aria-hidden', 'false');
+  }
   document.body.classList.add('menu-open');
-}
+  return false;
+};
+document.addEventListener('click', function (event) {
+  const button = event.target && event.target.closest ? event.target.closest('#agreeBtn') : null;
+  if (button) window.acceptHyperRacingTerms(event);
+}, true);
+function agreeTerms(event) { return window.acceptHyperRacingTerms(event); }
 function showFullTerms() { window.location.href = '/terms'; }
 function showGarage() { document.getElementById('garagePanel').style.display = 'block'; }
 function showParks() { document.getElementById('parksPanel').style.display = 'block'; }
