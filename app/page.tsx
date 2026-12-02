@@ -78,12 +78,23 @@ const usd = (v: number | null | undefined) => (v == null ? "–" : v >= 1e6 ? `$
 
 /** The website's front page: what AUTISTIK is, with one button into the App. */
 export default async function Home() {
-  const [board, markets, user, { owner }] = await Promise.all([
+  const [board, user, { owner }] = await Promise.all([
     getBoard(60).catch(() => [] as BoardToken[]),
-    getMarkets(LISTINGS.map((l) => ({ chain: l.chain, token: l.token }))).catch(() => ({} as Record<string, Market>)),
     currentUser().catch(() => null),
     adminState(),
   ]);
+  // getBoard already fetches live markets for launches and every public listing.
+  // Only request the few listings missing from that result; avoid a second overlapping
+  // DexScreener batch on every homepage request.
+  const markets: Record<string, Market | null> = Object.fromEntries(
+    board.map((t) => [t.token.toLowerCase(), t.market])
+  );
+  const missingListings = LISTINGS.filter((l) => !(l.token.toLowerCase() in markets));
+  if (missingListings.length) {
+    const fallback = await getMarkets(missingListings.map((l) => ({ chain: l.chain, token: l.token })))
+      .catch(() => ({} as Record<string, Market>));
+    Object.assign(markets, fallback);
+  }
   // Your picture at the top (the AUTISTIK logo until you add a photo).
   const mine = user ? await supabaseServer().from("profiles").select("alias, avatar_url").eq("id", user.id).single()
     .then((r) => (r.error ? null : (r.data as { alias: string; avatar_url: string | null })), () => null) : null;
