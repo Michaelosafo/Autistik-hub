@@ -1,64 +1,83 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Fixture = {
-  id: number;
-  date: string;
-  status: string;
-  competition?: string;
+  id: number; date: string; status: string; competition?: string;
   league?: { name?: string; country?: string };
   home: { id: number; name: string; logo?: string };
   away: { id: number; name: string; logo?: string };
+  score?: { home: number; away: number } | null;
 };
-
 type RatedMatch = {
-  fixture: Fixture;
-  best: any | null;
-  markets: any[];
-  rating: number | null;
-  diagnostic: any | null;
+  fixture: Fixture; best: any | null; markets: any[];
+  diagnostic: any | null; scannedAt?: string;
+  actualScore?: { home: number; away: number } | null;
+  actualStatus?: string | null;
 };
-
 const normStatus = (value: any) => String(value || "").trim().toLowerCase();
-const isUpcoming = (fixture: Fixture, now: number) => {
-  const status = normStatus(fixture.status);
-  const scheduled = !status || ["not started", "time to be defined", "scheduled", "timed", "ns", "tbd"].includes(status);
-  return scheduled && Number.isFinite(Date.parse(fixture.date)) && Date.parse(fixture.date) > now;
+const isFinished = (value: any) => /finished|full.?time|after extra time|after penalties|\bft\b|\baet\b|\bpen\b/i.test(String(value || ""));
+const ghanaDate = (value = new Date()) => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Accra", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  const part = (type: string) => parts.find(x => x.type === type)?.value || "";
+  return part("year") + "-" + part("month") + "-" + part("day");
 };
-
-function ratingFor(row: any) {
-  const probability = Math.max(0, Math.min(100, Number(row.probability) || 0));
+const ratingFor = (row: any) => {
+  const p = Math.max(0, Math.min(100, Number(row.probability) || 0));
   const ev = Math.max(0, Math.min(100, Number(row.ev) || 0));
   const edge = Math.max(0, Math.min(40, Number(row.edge) || 0));
-  return Math.round(probability * 0.60 + ev * 0.25 + (edge / 40) * 15);
+  return Math.round(p * .6 + ev * .25 + edge / 40 * 15);
+};
+function settle(row: any, match: RatedMatch): "WON" | "LOST" | "PUSH" | "PENDING" | "N/A" {
+  const score = match.actualScore || match.fixture.score;
+  const status = match.actualStatus || match.fixture.status;
+  if (!isFinished(status)) return "PENDING";
+  if (!score || !Number.isFinite(Number(score.home)) || !Number.isFinite(Number(score.away))) return "N/A";
+  const h = Number(score.home), a = Number(score.away), total = h + a;
+  const selection = String(row.selection || "").trim();
+  const market = String(row.market || "").toLowerCase();
+  if (/both teams|btts/i.test(market)) {
+    const yes = h > 0 && a > 0;
+    return (/\bno\b/i.test(selection) ? !yes : yes) ? "WON" : "LOST";
+  }
+  const totalPick = selection.match(/^(over|under)\s+(\d+(?:\.\d+)?)$/i);
+  if (totalPick) {
+    const line = Number(totalPick[2]);
+    if (total === line) return "PUSH";
+    return (totalPick[1].toLowerCase() === "over" ? total > line : total < line) ? "WON" : "LOST";
+  }
+  const handicap = selection.match(/^(home|away)\s+([+-]\d+(?:\.\d+)?)$/i);
+  if (handicap) {
+    const value = (handicap[1].toLowerCase() === "home" ? h : a) + Number(handicap[2]) - (handicap[1].toLowerCase() === "home" ? a : h);
+    return value === 0 ? "PUSH" : value > 0 ? "WON" : "LOST";
+  }
+  const result = h > a ? "home" : a > h ? "away" : "draw";
+  const s = selection.toLowerCase();
+  const won = s === "1" || s === "home" || s === match.fixture.home.name.toLowerCase() ? result === "home"
+    : s === "2" || s === "away" || s === match.fixture.away.name.toLowerCase() ? result === "away"
+    : s === "x" || s === "draw" ? result === "draw" : null;
+  return won == null ? "N/A" : won ? "WON" : "LOST";
 }
 
 export default function DailyValueBets() {
-  const [fixtures, setFixtures] = useState<Fixture[]>([]);
   const [ratedMatches, setRatedMatches] = useState<RatedMatch[]>([]);
   const [diagnostics, setDiagnostics] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
-  const [scanDate, setScanDate] = useState("");
-  const [selectedDate, setSelectedDate] = useState("");
-  const [todayDate, setTodayDate] = useState("");
-  const [scanned, setScanned] = useState(0);
-  const [clockNow, setClockNow] = useState(() => Date.now());
-  const [activeSession, setActiveSession] = useState<"scanner"|"top25"|"expectedValue">("scanner");
+  const [scanDate, setScanDate] = useState(ghanaDate());
+  const [savedDates, setSavedDates] = useState<string[]>([]);
+  const [activeSession, setActiveSession] = useState<"all" | "disagreement" | "positive">("all");
+  const [disagreementBand, setDisagreementBand] = useState("0");
+  const [showAllMarkets, setShowAllMarkets] = useState(false);
+  const [savedAt, setSavedAt] = useState("");
+  const [lastSource, setLastSource] = useState<"saved" | "new" | "rescan">("saved");
   const started = useRef(false);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   async function post(action: string, body: any = {}) {
     const response = await fetch("/api/admin/sport", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ action, ...body })
     });
     const data = await response.json().catch(() => ({}));
@@ -66,183 +85,230 @@ export default function DailyValueBets() {
     return data;
   }
 
-  async function runDailyScan(dayFixtures: Fixture[]) {
-    setBusy(true);
-    setError("");
-    setScanned(0);
-    let allRows: any[] = [];
-    let allDiagnostics: any[] = [];
+  async function refreshDates() {
+    const data = await post("valueScanDates");
+    setSavedDates(Array.isArray(data.dates) ? data.dates.map((x: any) => String(x.scan_date)).filter(Boolean) : []);
+  }
+
+  function applySaved(data: any) {
+    const matches: RatedMatch[] = (Array.isArray(data.rows) ? data.rows : []).map((row: any) => {
+      const fixture = row.fixture as Fixture;
+      const markets = Array.isArray(row.results) ? row.results : [];
+      const sorted = [...markets].sort((a: any, b: any) => Number(b.counterMarketAnalysis?.gapPoints || 0) - Number(a.counterMarketAnalysis?.gapPoints || 0));
+      return {
+        fixture, markets: sorted, best: sorted[0] || null,
+        diagnostic: Array.isArray(row.diagnostics) ? row.diagnostics[0] || null : null,
+        scannedAt: row.scanned_at, actualScore: row.actual_score || fixture.score || null,
+        actualStatus: row.actual_status || fixture.status || null
+      };
+    }).filter((x: RatedMatch) => x.fixture?.id);
+    setRatedMatches(matches);
+    setDiagnostics(matches.map(x => x.diagnostic).filter(Boolean));
+    const latest = (data.rows || []).map((x: any) => x.scanned_at).filter(Boolean).sort().at(-1) || "";
+    setSavedAt(latest);
+  }
+
+  async function loadSaved(date: string) {
+    const data = await post("savedValueScan", { date });
+    if (Number(data.saved) > 0) {
+      applySaved(data);
+      setLastSource("saved");
+      return true;
+    }
+    return false;
+  }
+
+  async function runDailyScan(dayFixtures: Fixture[], date: string, rescan = false) {
+    setBusy(true); setError(""); setProgress("Preparing scan…");
+    let allRows: any[] = [], allDiagnostics: any[] = [];
     try {
-      // Keep requests small for the paid fixture/statistics API, but continue
-      // through the complete selected-day fixture list without a Top-N cap.
       for (let i = 0; i < dayFixtures.length; i += 2) {
         const batch = dayFixtures.slice(i, i + 2);
-        setProgress("Analysing all selected-day matches · " + Math.min(i + batch.length, dayFixtures.length) + " / " + dayFixtures.length);
+        setProgress("Analysing selected-day matches · " + Math.min(i + batch.length, dayFixtures.length) + " / " + dayFixtures.length);
         const data = await post("valueScan", { fixtures: batch });
         allRows = allRows.concat(Array.isArray(data.rows) ? data.rows : []);
         allDiagnostics = allDiagnostics.concat(Array.isArray(data.diagnostics) ? data.diagnostics : []);
-        setScanned(Math.min(i + batch.length, dayFixtures.length));
         if (i + 2 < dayFixtures.length) await new Promise(resolve => setTimeout(resolve, 350));
       }
-
-      const makeKey = (home: string, away: string, date: string) =>
-        [home.trim().toLowerCase(), away.trim().toLowerCase(), String(date || "").slice(0, 16)].join("|");
-      const rowsByFixture = new Map<string, any[]>();
+      const byId = new Map<number, any[]>();
       for (const row of allRows) {
-        const key = makeKey(row.home, row.away, row.date);
-        const list = rowsByFixture.get(key) || [];
-        list.push(row);
-        rowsByFixture.set(key, list);
+        const id = Number(row.fixtureId);
+        if (!id) continue;
+        const list = byId.get(id) || [];
+        list.push(row); byId.set(id, list);
       }
-      const diagnosticsByFixture = new Map<string, any>();
-      for (const diagnostic of allDiagnostics) {
-        diagnosticsByFixture.set(String(diagnostic.fixture || "").trim().toLowerCase(), diagnostic);
-      }
-
       const results: RatedMatch[] = dayFixtures.map(fixture => {
-        const key = makeKey(fixture.home.name, fixture.away.name, fixture.date);
-        const candidates = (rowsByFixture.get(key) || []).filter((row: any) =>
-          row.modelSupported &&
-          Number.isFinite(Number(row.probability)) &&
-          Number(row.probability) > 0 &&
-          Number.isFinite(Number(row.odds)) &&
-          Number(row.odds) > 1
-        ).map((row: any) => ({ ...row, rating: ratingFor(row) }));
-        candidates.sort((a: any, b: any) =>
-          b.rating - a.rating || Number(b.ev || 0) - Number(a.ev || 0)
-        );
-        const diagnostic = diagnosticsByFixture.get((fixture.home.name + " vs " + fixture.away.name).trim().toLowerCase()) || null;
-        const best = candidates[0] || null;
-        return { fixture, best, markets: candidates, rating: best ? best.rating : null, diagnostic };
-      });
-
-      // Every fixture returned for the selected day is retained, including
-      // matches without a usable price/model rating; no team or match cap.
-      results.sort((a, b) => {
-        if (a.rating == null && b.rating != null) return 1;
-        if (b.rating == null && a.rating != null) return -1;
-        return (b.rating ?? -1) - (a.rating ?? -1) || Date.parse(a.fixture.date) - Date.parse(b.fixture.date);
-      });
-      setRatedMatches(results);
-      setDiagnostics(allDiagnostics);
-      if (!results.some(item => item.best)) {
-        setError("All selected-day fixtures were checked, but no match returned both a supported model probability and usable bookmaker odds. See scan diagnostics for each fixture.");
-      }
+        const markets = (byId.get(Number(fixture.id)) || []).filter((row: any) =>
+          row.modelSupported && Number.isFinite(Number(row.probability)) && Number(row.probability) > 0 &&
+          Number.isFinite(Number(row.odds)) && Number(row.odds) > 1
+        ).map((row: any) => ({ ...row, rating: ratingFor(row) }))
+          .sort((a: any, b: any) => Number(b.counterMarketAnalysis?.gapPoints || 0) - Number(a.counterMarketAnalysis?.gapPoints || 0) || b.rating - a.rating);
+        const diagnostic = allDiagnostics.find((d: any) => String(d.fixture || "").toLowerCase() === (fixture.home.name + " vs " + fixture.away.name).toLowerCase()) || null;
+        return { fixture, markets, best: markets[0] || null, diagnostic };
+      }).sort((a, b) => (Number(b.best?.counterMarketAnalysis?.gapPoints || 0) - Number(a.best?.counterMarketAnalysis?.gapPoints || 0)));
+      const saved = await post("saveValueScan", { date, fixtures: dayFixtures, results: allRows, diagnostics: allDiagnostics });
+      setRatedMatches(results); setDiagnostics(allDiagnostics); setSavedAt(new Date().toISOString());
+      setLastSource(rescan ? "rescan" : "new");
+      await refreshDates();
+      if (!results.some(x => x.best)) setError("The fixtures were scanned and saved, but no supported model-and-bookmaker selection was returned. Open diagnostics to see why.");
+      else setProgress("Saved " + saved.saved + " fixtures to SPORT history.");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      setProgress("");
-    }
+    } finally { setBusy(false); }
   }
 
-  async function loadAndScan() {
-    setLoading(true);
-    setError("");
-    setScanned(0);
+  async function loadDate(forceRescan = false) {
+    setLoading(true); setError(""); setProgress(""); setRatedMatches([]); setDiagnostics([]);
     try {
-      const data = await post("dailyFixtures", { date: selectedDate || undefined });
-      const requestedDate = String(data.date || selectedDate || "");
-      const matches = (Array.isArray(data.matches) ? data.matches : [])
-        .filter((fixture: Fixture) => {
-          if (!fixture?.id || !fixture?.home?.id || !fixture?.away?.id || !fixture?.home?.name || !fixture?.away?.name || !fixture?.date) return false;
-          if (requestedDate && String(fixture.date).slice(0, 10) !== requestedDate) return false;
-          return isUpcoming(fixture, Date.now());
-        })
-        .sort((a: Fixture, b: Fixture) => Date.parse(a.date) - Date.parse(b.date));
-      setSelectedDate(requestedDate);
-      setTodayDate(String(data.today || ""));
-      setScanDate(requestedDate);
-      setFixtures(matches);
-      setRatedMatches([]);
-      setDiagnostics([]);
-      if (!matches.length) {
-        setError("API-Football returned no upcoming fixtures for the selected Ghana-time date.");
-      } else {
+      if (!forceRescan && await loadSaved(scanDate)) {
+        setProgress("Loaded saved scan for " + scanDate + ". No new API scan was needed.");
         setLoading(false);
-        await runDailyScan(matches);
+        return;
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
+      const data = await post("dailyFixtures", { date: scanDate });
+      const matches = (Array.isArray(data.matches) ? data.matches : [])
+        .filter((fixture: Fixture) => fixture?.id && fixture?.home?.name && fixture?.away?.name && fixture?.date)
+        .sort((a: Fixture, b: Fixture) => Date.parse(a.date) - Date.parse(b.date));
+      if (!matches.length) {
+        setError("No fixtures were returned for " + scanDate + ". If this date was scanned before, check that its saved history is available.");
+        return;
+      }
       setLoading(false);
-    }
+      await runDailyScan(matches, scanDate, forceRescan);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setLoading(false); }
   }
 
-  const visibleMatches = ratedMatches.filter(item => isUpcoming(item.fixture, clockNow));
-  const ratedCount = visibleMatches.filter(item => item.best).length;
-  const valueCount = visibleMatches.filter(item => item.best && Number(item.best.ev) > 0).length;
+  async function refreshActualResults() {
+    setBusy(true); setError(""); setProgress("Checking completed fixtures against API-Football results…");
+    try {
+      const updated = await post("refreshValueResults", { date: scanDate });
+      await loadSaved(scanDate);
+      setProgress("Checked " + updated.fixtures + " fixtures; updated " + updated.updated + " saved match records.");
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
 
   useEffect(() => {
-    if (!started.current) {
-      started.current = true;
-      void loadAndScan();
-    }
+    if (started.current) return;
+    started.current = true;
+    void (async () => { try { await refreshDates(); } catch (e) { setError((e as Error).message); } await loadDate(false); })();
   }, []);
 
-  const allRows = visibleMatches.flatMap(item => item.markets);
-  const positiveRows = allRows.filter(row => Number(row.ev) > 0).sort((a,b) => Number(b.ev)-Number(a.ev));
-  const top25: any[] = [];
-  const usedTeams = new Set<string>();
-  for (const row of [...allRows].sort((a,b) => ratingFor(b)-ratingFor(a) || Number(b.ev)-Number(a.ev))) {
-    const home=String(row.home||"").toLowerCase(), away=String(row.away||"").toLowerCase();
-    if (!home || !away || usedTeams.has(home) || usedTeams.has(away)) continue;
-    top25.push(row); usedTeams.add(home); usedTeams.add(away);
-    if (top25.length===25) break;
-  }
-  const shownRows = activeSession==="top25" ? top25 : activeSession==="expectedValue" ? positiveRows : allRows;
-  const renderRow = (row:any,index:number) => {
-    const ev=Number(row.ev), chance=Number(row.probability), odds=Number(row.odds), fair=Number(row.fairOdds);
-    const positive=ev>0;
-    return <div key={String(row.key||row.home+row.away+row.selection+index)} className="sb-top-r hi" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:8,padding:12,minWidth:0,overflowWrap:"anywhere",borderLeft:positive?"4px solid var(--teal)":"4px solid #d69b28"}}>
-      <b>{index+1}. {row.home} vs {row.away}</b>
+  const minGap = Number(disagreementBand);
+  const prepared = useMemo(() => ratedMatches.map(match => {
+    const markets = [...match.markets].sort((a: any, b: any) => Number(b.counterMarketAnalysis?.gapPoints || 0) - Number(a.counterMarketAnalysis?.gapPoints || 0));
+    return { ...match, markets, best: markets[0] || null };
+  }), [ratedMatches]);
+  const scored = prepared.flatMap(match => match.markets.map(row => ({ row, outcome: settle(row, match) })));
+  const won = scored.filter(x => x.outcome === "WON").length;
+  const lost = scored.filter(x => x.outcome === "LOST").length;
+  const pending = scored.filter(x => x.outcome === "PENDING").length;
+  const disagreementMatches = prepared.filter(match => match.markets.some((row: any) => Number(row.counterMarketAnalysis?.gapPoints || 0) >= minGap));
+  const visibleMatches = activeSession === "disagreement" ? disagreementMatches : prepared;
+  const matchesToShow = showAllMarkets ? visibleMatches : visibleMatches.map(match => ({
+    ...match,
+    markets: match.markets.slice(0, 1)
+  }));
+  const positiveCount = prepared.reduce((n, match) => n + match.markets.filter((row: any) => Number(row.ev) > 0).length, 0);
+  const displayMatches = activeSession === "positive"
+    ? matchesToShow.map(match => ({ ...match, markets: match.markets.filter((row: any) => Number(row.ev) > 0) })).filter(match => match.markets.length)
+    : matchesToShow;
+
+  const renderMarket = (row: any, match: RatedMatch, index: number) => {
+    const gap = Number(row.counterMarketAnalysis?.gapPoints || 0);
+    const outcome = settle(row, match);
+    const positive = Number(row.ev) > 0;
+    const statusColor = outcome === "WON" ? "#16834a" : outcome === "LOST" ? "#b42318" : "var(--muted)";
+    return <div key={String(row.key || row.selection + index)} className="sb-top-r" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 7, padding: 12, minWidth: 0, overflowWrap: "anywhere", borderLeft: gap >= 40 ? "4px solid #16834a" : "4px solid #d69b28" }}>
       <b>{row.selection} · {row.market}</b>
-      <small className="muted">{row.competition||"Football"} · {new Date(row.date).toLocaleString("en-GB",{timeZone:"Africa/Accra",dateStyle:"medium",timeStyle:"short"})} Ghana time</small>
-      <div className="row" style={{gap:12,flexWrap:"wrap",fontSize:13}}>
-        <span>Bookmaker odds <b>{odds.toFixed(2)}</b> · {row.bookmaker}</span>
-        <span>Autistik fair odds <b>{fair.toFixed(2)}</b></span>
-        <span>Model chance <b>{chance.toFixed(1)}%</b></span>
-        <span>Break-even chance <b>{(100/odds).toFixed(1)}%</b></span>
+      <div className="row" style={{ gap: 10, flexWrap: "wrap", fontSize: 13 }}>
+        <span>Bookmaker <b>{Number(row.odds).toFixed(2)}</b> · {row.bookmaker}</span>
+        <span>Model <b>{Number(row.probability).toFixed(1)}%</b></span>
+        <span>Implied <b>{Number(row.implied).toFixed(1)}%</b></span>
+        <span>Disagreement <b>{gap.toFixed(1)} pp</b></span>
+        <span>EV <b>{Number(row.ev) > 0 ? "+" : ""}{Number(row.ev).toFixed(1)}%</b></span>
       </div>
-      <b style={{color:positive?"var(--success, #16834a)":"var(--danger, #b42318)"}}>{positive?"POSITIVE EXPECTED VALUE · +"+ev.toFixed(1)+"% EV":"NEGATIVE EXPECTED VALUE · AVOID ("+ev.toFixed(1)+"% EV)"}</b>
-      <div className="notice stack" style={{fontSize:13,gap:4}}>
-        <b>Autistik outcome estimate</b>
-        <span>Estimated chance: <b>{chance.toFixed(1)}%</b> · chance it does not land: <b>{(100-chance).toFixed(1)}%</b></span>
-        <span>Odds edge: <b>{Number(row.edge||0).toFixed(1)} percentage points</b></span>
-        <span>{odds>fair?"Bookmaker price is above Autistik fair odds.":odds<fair?"Bookmaker price is below Autistik fair odds.":"Bookmaker price matches Autistik fair odds."}</span>
-      </div>
+      <b style={{ color: positive ? "var(--success, #16834a)" : "var(--danger, #b42318)" }}>{positive ? "POSITIVE EXPECTED VALUE" : "NEGATIVE EXPECTED VALUE"}</b>
+      <b style={{ color: statusColor }}>ACTUAL: {outcome}{match.actualScore ? " · " + match.actualScore.home + "–" + match.actualScore.away : ""}</b>
     </div>;
   };
+
   return (
-    <section className="card stack" style={{border:"2px solid var(--teal)",padding:14}}>
-      <div className="stack" style={{gap:4}}>
-        <b>⚽ SPORT · Football value scanner</b>
-        <small className="muted">API-Football fixtures and statistics · 5DollarFootball bookmaker odds · Ghana time</small>
-        <small className="muted">Full selected-day scan, ranked by model probability, expected value and odds edge.</small>
+    <section className="card stack" style={{ border: "2px solid var(--teal)", padding: 14 }}>
+      <div className="stack" style={{ gap: 4 }}>
+        <b>⚽ SPORT · Daily value & disagreement scanner</b>
+        <small className="muted">API-Football statistics · 5DollarFootball bookmaker odds · Ghana time</small>
+        <small className="muted">Scans are saved by date. Previously scanned dates reopen from the database, including matches that have already kicked off.</small>
       </div>
-      <div className="card stack" style={{padding:12}}>
+      <div className="card stack" style={{ padding: 12 }}>
         <b>Choose match date</b>
-        <input aria-label="Scan date" type="date" value={selectedDate} onChange={e=>setSelectedDate(e.target.value)} disabled={loading||busy}/>
-        <button className="btn primary" type="button" onClick={()=>void loadAndScan()} disabled={loading||busy}>{loading||busy?"Scanning…":"Refresh matches"}</button>
-        <b>{scanDate?new Date(scanDate+"T12:00:00").toLocaleDateString("en-GB",{timeZone:"Africa/Accra",dateStyle:"full"}):"Selected date"} · Ghana time</b>
-        <small className="muted">{fixtures.length} fixtures · {scanned} scanned · {ratedCount} rated · {valueCount} positive-EV matches</small>
-        {(loading||busy)&&<small className="muted">{progress||"Loading fixtures and comparing bookmaker odds…"}</small>}
-        {error&&<div className="notice warn">{error}</div>}
+        <input aria-label="Scan date" type="date" value={scanDate} onChange={e => setScanDate(e.target.value)} disabled={loading || busy} />
+        {savedDates.length > 0 && <label className="stack" style={{ gap: 4 }}>
+          <small className="muted">Saved scan dates</small>
+          <select value={savedDates.includes(scanDate) ? scanDate : ""} onChange={e => e.target.value && setScanDate(e.target.value)}>
+            <option value="">Choose a saved date…</option>
+            {savedDates.map(date => <option key={date} value={date}>{date}</option>)}
+          </select>
+        </label>}
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <button className="btn primary" type="button" onClick={() => void loadDate(false)} disabled={loading || busy}>{loading ? "Loading…" : "Load saved date / scan if new"}</button>
+          <button className="btn" type="button" onClick={() => void loadDate(true)} disabled={loading || busy}>Rescan date</button>
+        </div>
+        <b>{scanDate} · Ghana time</b>
+        <small className="muted">{ratedMatches.length} saved matches · {scored.length} model selections · {positiveCount} positive-EV selections</small>
+        {savedAt && <small className="muted">Last saved: {new Date(savedAt).toLocaleString("en-GB", { timeZone: "Africa/Accra" })} Ghana time · {lastSource === "saved" ? "Loaded from database" : "New scan saved"}</small>}
+        {(loading || busy) && <small className="muted">{progress || "Loading saved scans…"}</small>}
+        {error && <div className="notice warn">{error}</div>}
+        {progress && !busy && <small className="muted">{progress}</small>}
       </div>
-      <div className="row" style={{gap:8,flexWrap:"wrap"}}>
-        <button className={activeSession==="scanner"?"btn primary":"btn"} type="button" onClick={()=>setActiveSession("scanner")}>Open scanner</button>
-        <button className={activeSession==="top25"?"btn primary":"btn"} type="button" onClick={()=>setActiveSession("top25")}>AI Top 25 · {top25.length}</button>
-        <button className={activeSession==="expectedValue"?"btn primary":"btn"} type="button" onClick={()=>setActiveSession("expectedValue")}>Expected Value · {positiveRows.length}</button>
+      <div className="card stack" style={{ padding: 12 }}>
+        <b>Actual performance · saved selections</b>
+        <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
+          <b style={{ color: "#16834a" }}>Won {won}</b>
+          <b style={{ color: "#b42318" }}>Lost {lost}</b>
+          <b>Pending {pending}</b>
+          <b>Settled {won + lost}</b>
+          <b>Hit rate {won + lost ? (won / (won + lost) * 100).toFixed(1) + "%" : "—"}</b>
+        </div>
+        <small className="muted">Refresh completed match scores before reviewing the hit rate. Unsettled matches remain pending; unsupported markets show N/A.</small>
+        <button className="btn small" type="button" onClick={() => void refreshActualResults()} disabled={loading || busy || !ratedMatches.length}>Refresh actual match results</button>
       </div>
-      <div className="stack" style={{gap:8}}>
-        <b>{activeSession==="scanner"?"Best selections · highest rated first":activeSession==="top25"?"SPORT · AI Top 25":"SPORT · Positive Expected Value"} ({shownRows.length})</b>
-        {shownRows.length?shownRows.map(renderRow):<small className="muted">No eligible selections in the current scan. Run the SPORT scanner first and check scan diagnostics.</small>}
-        {activeSession!=="scanner"&&<button className="btn small" type="button" onClick={()=>setActiveSession("scanner")}>Back to scanner</button>}
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <button className={activeSession === "all" ? "btn primary" : "btn"} type="button" onClick={() => setActiveSession("all")}>All saved matches · {prepared.length}</button>
+        <button className={activeSession === "disagreement" ? "btn primary" : "btn"} type="button" onClick={() => setActiveSession("disagreement")}>Disagreement only · {disagreementMatches.length}</button>
+        <button className={activeSession === "positive" ? "btn primary" : "btn"} type="button" onClick={() => setActiveSession("positive")}>Positive EV · {positiveCount}</button>
       </div>
-      {diagnostics.length>0&&<details><summary>Scan coverage and diagnostics · {diagnostics.length} fixtures checked</summary>
-        <div className="stack" style={{gap:7}}>{diagnostics.map((d:any,i:number)=><small key={i} className="muted">{d.fixture}: {d.analysisError||d.oddsError||((d.markets||[]).length?"Analysed · "+d.markets.join(", "):"No supported bookmaker prices returned")}</small>)}</div>
-      </details>}
-      <small className="muted">Positive expected value is an estimate, not a guarantee. Verify current bookmaker prices before staking.</small>
+      {activeSession === "disagreement" && <div className="stack" style={{ gap: 6 }}>
+        <b>Filter disagreement range</b>
+        <select value={disagreementBand} onChange={e => setDisagreementBand(e.target.value)}>
+          <option value="0">Any disagreement</option>
+          <option value="20">20 percentage points and above</option>
+          <option value="30">30 percentage points and above</option>
+          <option value="40">40 percentage points and above</option>
+          <option value="50">50 percentage points and above</option>
+        </select>
+        <small className="muted">Shows only matches whose strongest model-versus-bookmaker probability gap meets the selected range. One strongest disagreement pick per match by default.</small>
+      </div>}
+      <label className="row" style={{ gap: 8 }}>
+        <input type="checkbox" checked={showAllMarkets} onChange={e => setShowAllMarkets(e.target.checked)} />
+        <span>Show all market selections per match (otherwise show the strongest disagreement only)</span>
+      </label>
+      <div className="stack" style={{ gap: 10 }}>
+        <b>{activeSession === "disagreement" ? "Disagreement matches" : activeSession === "positive" ? "Positive expected value matches" : "Saved match records"} · {displayMatches.length}</b>
+        {displayMatches.length ? displayMatches.map((match, i) => <article key={match.fixture.id} className="card stack" style={{ padding: 12, gap: 8 }}>
+          <div className="row" style={{ alignItems: "center", gap: 8 }}>
+            {match.fixture.home.logo && <img src={match.fixture.home.logo} alt="" width={24} height={24} />}
+            <b>{match.fixture.home.name} vs {match.fixture.away.name}</b>
+            {match.fixture.away.logo && <img src={match.fixture.away.logo} alt="" width={24} height={24} />}
+          </div>
+          <small className="muted">{match.fixture.competition || match.fixture.league?.name || "Football"} · {new Date(match.fixture.date).toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" })} Ghana time</small>
+          <b>Actual result: {match.actualScore ? match.actualScore.home + "–" + match.actualScore.away : "Not available yet"} · {match.actualStatus || match.fixture.status || "Status unknown"}</b>
+          {match.markets.length ? match.markets.map((row: any, k: number) => renderMarket(row, match, k)) : <small className="muted">Scanned and saved · no supported bookmaker/model selection returned for this fixture.</small>}
+          {match.diagnostic && <details><summary>Odds-feed diagnostics</summary><small className="muted">{match.diagnostic.fixture}: {match.diagnostic.analysisError || match.diagnostic.oddsError || ((match.diagnostic.markets || []).length ? "Markets: " + match.diagnostic.markets.join(", ") : "No supported bookmaker prices returned")}</small></details>}
+        </article>) : <small className="muted">No matches in this filter for the selected saved date.</small>}
+      </div>
+      <small className="muted">Disagreement is a model-versus-bookmaker probability gap, not a guaranteed chance of winning. Actual results are fetched from API-Football.</small>
     </section>
   );
 }
