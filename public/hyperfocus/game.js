@@ -43,7 +43,7 @@ function addRoad(e,h,l,curve,height){const sy=lastY(),ey=sy+height*SEG,t=e+h+l;
   for(let n=0;n<h;n++)addSeg(curve,easeInOut(sy,ey,(e+n)/t));
   for(let n=0;n<l;n++)addSeg(lerp(curve,0,n/l),easeInOut(sy,ey,(e+h+n)/t));}
 function buildTrack(){
-  segments=[];trackR=mulberry(2026);const r=trackR;
+  segments=[];trackR=mulberry(hash((localStorage.getItem('hf-track')||'coastal')+'|HFGP-2026'));const r=trackR;
   addRoad(0,60,0,0,0);
   // the 3D road heads where the bends point; bends are chosen to lean back toward the main direction,
   // so the course winds forward and never loops back across itself
@@ -1663,7 +1663,7 @@ function renderGarage(){renderWorld();renderGfx();
   $('#carPick').innerHTML=PICK_KEYS.map(k=>{const c=CARS[k];return `<button data-c="${k}" aria-pressed="${me.car===k}" style="--sil:${me.color}">${c.model?`<img class="carimg" src="${HFB}cars/${c.model.dir}/thumb.png" alt="" loading="lazy">`:carSil(k)}<b>${c.name}</b><span class="bars"><small>SPD</small>${bar(c.speed)}<small>GRIP</small>${bar(c.handle)}<small>BOOST</small>${bar(c.boost)}</span></button>`;}).join('');
   $('#paintPick').innerHTML=PAINTS.map(c=>`<button data-v="${c}" aria-pressed="${me.color===c}" aria-label="Paint ${c}" style="background:${c}"></button>`).join('');
   $('#helmPick').innerHTML=HELMS.map(c=>`<button data-v="${c}" aria-pressed="${me.helmet===c}" aria-label="Helmet ${c}" style="background:${c}"></button>`).join('');
-  $('#carPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{me.car=b.dataset.c;saveLook();renderGarage();if(wizAt==='car')setTimeout(wizNext,180);});
+  $('#carPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{me.car=b.dataset.c;saveLook();renderGarage();if(wizAt==='car'&&wizFlow!=='garage')setTimeout(wizNext,180);});
   $('#paintPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{me.color=b.dataset.v;saveLook();renderGarage();});
   $('#helmPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{me.helmet=b.dataset.v;saveLook();renderGarage();if(wizAt==='look')setTimeout(wizNext,180);});
 }
@@ -1881,7 +1881,7 @@ $('#bScanL').onclick=()=>openScan();
 /* ---------- step-by-step menu: each choice moves straight on to the next question ---------- */
 /* Simple start: pick the race, pick a car, and you're in. No colour or helmet step (your saved look is used).
  * Free play goes straight into an online race; an invite link goes straight into your friend's room. */
-const FLOWS={friends:['mode','car'],paid:['mode','car','paid'],real:['mode','car'],join:['car']};
+const FLOWS={friends:['name','car'],paid:['name','car','paid'],real:['name','car'],join:['name','car'],garage:['car']};
 let wizFlow='friends',wizAt='mode',wizPrev=null,pendingRoom=null,pendingHost=false;
 const ROOM_RE=/^[a-z0-9][a-z0-9_.-]{0,47}$/;
 (function(){try{const r=new URLSearchParams(location.search).get('room');let saved=null;try{saved=JSON.parse(localStorage.getItem('hf-room')||'null');}catch(e){}
@@ -1893,7 +1893,7 @@ function wizShow(step){
   wizAt=step;$('#homeOv').querySelectorAll('.step').forEach(x=>x.hidden=x.dataset.step!==step);
   const fl=FLOWS[wizFlow]||FLOWS.friends,i=fl.indexOf(step);
   $('#wDots').innerHTML=step==='settings'?'':fl.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('');
-  $('#wBack').hidden=step!=='settings'&&i<=0;
+  $('#wBack').hidden=step==='hub'||(step!=='settings'&&i<=0);
   if(step==='car')$('#carHint')&&($('#carHint').textContent=wizFlow==='join'?`Pick your car to join race ${pendingRoom||''}.`:wizFlow==='friends'?'Pick your car. The race starts straight away.':'Pick your car.');
   if(step==='name'){$('#nameHint').textContent=wizFlow==='join'?`You’re joining race ${pendingRoom||''}. Your friend sees this name in their lobby before they start.`:'Everyone in the race sees this name.';setTimeout(()=>{try{$('#nick').focus();}catch(e){}},60);}
   if(step==='paid')pdOpen();
@@ -1908,16 +1908,40 @@ async function paidCard(){
 }
 function wizNext(){const fl=FLOWS[wizFlow]||[],i=fl.indexOf(wizAt);if(i<0)return;if(i>=fl.length-1){wizDone();return;}wizShow(fl[i+1]);}
 function wizDone(){
+  if(wizFlow==='garage'){wizShow('hub');return;}
   if(wizFlow==='real'){openScan();return;}
   if(wizFlow==='friends'){enterPublic();return;}
   if(wizFlow==='join'&&pendingRoom){if(!me.nick||me.nick==='Racer')readNick();const c=pendingRoom;pendingRoom=null;joinWhenReady(c);}
 }
-function wizHome(){state='home';wizFlow='friends';$('#homeOv').querySelectorAll('.mcard[data-flow]').forEach(x=>x.setAttribute('aria-pressed','false'));wizShow('mode');}
-$('#wBack').onclick=()=>{if(wizAt==='settings'){wizShow(wizPrev||'mode');return;}const fl=FLOWS[wizFlow],i=fl.indexOf(wizAt);if(i>0)wizShow(fl[i-1]);};
+function wizHome(){state='home';wizFlow='friends';$('#homeOv').querySelectorAll('.mcard[data-flow]').forEach(x=>x.setAttribute('aria-pressed','false'));wizShow('hub');}
+// Standalone game hub and circuit selector
+(function(){
+ const host=$('#homeOv .wiz');if(!host||$('#hfHub'))return;
+ const hub=document.createElement('section');hub.className='step hf-hub';hub.dataset.step='hub';hub.id='hfHub';
+ hub.innerHTML=`<div class="hf-menu-brand"><span>HYPERFOCUS GP</span><small>THE RACE IS YOURS</small></div>
+ <div class="hf-menu-grid"><button data-hub="start" class="hf-menu-tile hf-start"><b>START RACE</b><small>Choose your event and hit the grid</small></button>
+ <button data-hub="garage" class="hf-menu-tile"><b>GARAGE</b><small>Choose your machine and paint</small></button><button data-hub="tracks" class="hf-menu-tile"><b>TRACKS</b><small>Choose your racing destination</small></button>
+ <button data-hub="friends" class="hf-menu-tile"><b>FRIENDS</b><small>Invite players into your room</small></button><button data-hub="settings" class="hf-menu-tile"><b>SETTINGS</b><small>Graphics and driving controls</small></button></div>
+ <div class="hf-hub-foot"><span id="hfHubCar"></span><span id="hfHubTrack"></span></div>
+ <div class="hf-subpanel" id="hfTracks" hidden><h3>SELECT YOUR CIRCUIT</h3><div class="hf-track-grid">
+ <button data-track="coastal">COASTAL RUN<small>Sunset highway · flowing bends</small></button><button data-track="neon">NEON DISTRICT<small>Night city · technical corners</small></button>
+ <button data-track="canyon">CANYON PASS<small>Highland road · fast sweepers</small></button><button data-track="desert">DESERT STRIP<small>Open desert · long straights</small></button></div><button data-hub="back">BACK</button></div>
+ <div class="hf-subpanel" id="hfFriends" hidden><h3>RACE WITH FRIENDS</h3><p>Create a private room and share its link. Joined players appear in the lobby before the host starts.</p>
+ <div class="row"><button class="go" id="hfCreateRoom">CREATE ROOM</button></div><div class="row"><input id="hfJoinCode" placeholder="Enter a room code" aria-label="Room code"><button id="hfJoinRoom">JOIN</button></div><button data-hub="back">BACK</button></div>`;
+ host.insertBefore(hub,host.querySelector('.step'));
+ const update=()=>{const t=localStorage.getItem('hf-track')||'coastal',labels={coastal:'COASTAL RUN',neon:'NEON DISTRICT',canyon:'CANYON PASS',desert:'DESERT STRIP'};$('#hfHubCar').textContent='YOUR CAR · '+(CARS[me.car]?.name||'Street GT').toUpperCase();$('#hfHubTrack').textContent=labels[t]||labels.coastal;};update();
+ hub.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.hub;
+ if(a==='start'){wizFlow='friends';wizShow('name');}else if(a==='garage'){wizFlow='garage';wizShow('car');renderGarage();}else if(a==='tracks'){$('#hfTracks').hidden=false;$('#hfFriends').hidden=true;}else if(a==='friends'){$('#hfFriends').hidden=false;$('#hfTracks').hidden=true;}else if(a==='settings'){wizPrev='hub';wizShow('settings');}else if(a==='back'){$('#hfTracks').hidden=true;$('#hfFriends').hidden=true;}
+ if(b.dataset.track){localStorage.setItem('hf-track',b.dataset.track);update();$('#hfTracks').hidden=true;}
+ });
+ $('#hfCreateRoom').onclick=()=>{readNick();$('#bCreate').click();};
+ $('#hfJoinRoom').onclick=()=>{$('#joinCode').value=$('#hfJoinCode').value.trim();$('#bJoin').click();};
+})();
+$('#wBack').onclick=()=>{if(wizFlow==='garage'){wizShow('hub');return;}if(wizAt==='settings'){wizShow(wizPrev||'hub');return;}const fl=FLOWS[wizFlow],i=fl.indexOf(wizAt);if(i>0)wizShow(fl[i-1]);else wizShow('hub');};
 $('#wGear').onclick=()=>{if(wizAt!=='settings'){wizPrev=wizAt;wizShow('settings');}else wizShow(wizPrev||'mode');};
 $('#wSetDone').onclick=()=>wizShow(wizPrev||'mode');
 $('#homeOv').querySelectorAll('.mcard[data-flow]').forEach(b=>b.onclick=()=>{wizFlow=b.dataset.flow;$('#homeOv').querySelectorAll('.mcard[data-flow]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));setTimeout(wizNext,140);});
-$('#wNameNext').onclick=()=>{if(!$('#nick').value.trim()&&(wizFlow==='paid'||wizFlow==='join')){$('#nameHint').innerHTML='<span class="bad">Add your name to join.</span>';return;}readNick();wizNext();};
+$('#wNameNext').onclick=()=>{if(!$('#nick').value.trim()&&(wizFlow==='paid'||wizFlow==='join'||wizFlow==='friends')){$('#nameHint').innerHTML='<span class="bad">Add your name to join.</span>';return;}readNick();wizNext();};
 $('#nick').addEventListener('keydown',e=>{if(e.key==='Enter')$('#wNameNext').click();});
 /* Only racers who are actually ready show in a room: they have a name, picked their car and are in the room
  * with the game open. Someone who opened the link but is still choosing, or has switched to another app, is not listed. */
@@ -2317,7 +2341,7 @@ function exitImmersive(){
 /* first time on this phone: accept the privacy policy and terms, then pick Tilt or Touch steering */
 const FIRST={get agreed(){try{return localStorage.getItem('hf-agree')==='1';}catch(e){return true;}},get steer(){try{return localStorage.getItem('hf-steer')||'';}catch(e){return 'touch';}}};
 function firstRun(next){
-  if(!FIRST.agreed){$('#agreeOv').hidden=false;
+  $('#agreeOv').hidden=false;
     $('#bAgree').onclick=()=>{try{localStorage.setItem('hf-agree','1');localStorage.setItem('hf-agree-at',new Date().toISOString());}catch(e){}$('#agreeOv').hidden=true;firstRun(next);};
     $('#bDisagree').onclick=()=>{$('#agreeOv').hidden=true;exitImmersive();};return;}
   if(false){$('#steerOv').hidden=false;
@@ -2328,8 +2352,8 @@ function firstRun(next){
 $('#bLaunch').onclick=()=>{enterImmersive(true);firstRun(launchGame);};
 function launchGame(){if(nr&&state==='lobby'){showLobby();return;}if(PD.entry&&PD.entry.room&&ONSITE()){pdWait();return;}$('#homeOv').hidden=false;
   if(pendingRoom){if(pendingHost||(me.nick&&me.nick!=='Racer')){const c=pendingRoom,h=pendingHost;pendingRoom=null;wizHome();joinWhenReady(c,h);}else{state='home';wizFlow='join';wizShow('car');}return;}
-  // Play = straight to picking your car, then you're racing (other modes are one tap back).
-  const fl=pickedFlow();state='home';wizFlow=fl;$('#homeOv').querySelectorAll('.mcard[data-flow]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.flow===fl)));wizShow(FLOWS[fl][1]);}
+  // Open the standalone game hub. A pending invite still routes into its room flow.
+  wizHome();}
 /* the race type chosen on the page (Free play, Win $AUTISTIK, Real token race): PLAY GAME goes straight into it */
 function pickedFlow(){let f='friends';try{f=localStorage.getItem('hf-flow')||'friends';}catch(e){}const b=document.querySelector('#modeChips [data-flow="'+f+'"]');return b&&getComputedStyle(b).display!=='none'&&FLOWS[f]?f:'friends';}
 (function(){const row=$('#modeChips');if(!row)return;const show=()=>{const f=pickedFlow();row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.flow===f)));};
