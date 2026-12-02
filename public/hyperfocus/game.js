@@ -2253,7 +2253,7 @@ addEventListener('keydown',e=>{if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.t
 addEventListener('keyup',e=>{const k=KEYS[e.code];if(k&&S)S.me.inp[k]=0;});
 const WKEYS={KeyF:'r',Enter:'r',KeyB:'b',KeyV:'s',KeyQ:'s',KeyG:'e'};
 addEventListener('keydown',e=>{if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const k=WKEYS[e.code];if(k&&S&&state==='race'&&!e.repeat){wpnUse(k);e.preventDefault();}});
-const wp=$('#wpnPads');if(wp&&!$('#wShield')){const b=document.createElement('button');b.id='wShield';b.type='button';b.className='wpn';b.innerHTML='<b>SHIELD</b><small>G · 12s</small>';wp.appendChild(b);}
+const wp=$('#wpnPads');if(wp&&!$('#wShield')){const b=document.createElement('button');b.id='wShield';b.type='button';b.className='wpnb';b.setAttribute('aria-label','Activate EMP shield (G)');b.innerHTML='🛡️<small>SHIELD · G</small>';wp.appendChild(b);}
  [['#wRocket','r'],['#wBomb','b'],['#wBlade','s'],['#wShield','e']].forEach(([id,k])=>{const b=$(id);if(!b)return;b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');wpnUse(k);});
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>b.classList.remove('on')));b.addEventListener('contextmenu',e=>e.preventDefault());});
 $('#pads').querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;
