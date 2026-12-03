@@ -202,7 +202,9 @@ export async function POST(req: Request) {
                 fairOdds: r.fairOdds, implied: r.implied, ev: r.ev,
                 openingOdds: r.openingOdds, closingOdds: r.closingOdds,
                 oddsMovementPct: r.oddsMovementPct, oddsMovement: r.oddsMovement,
-                bookmakerQuotes: r.bookmakerQuotes
+                bookmakerQuotes: r.bookmakerQuotes,
+                counterMarketAnalysis: r.counterMarketAnalysis,
+                modelSupported: r.modelSupported, value: r.value
               }))
             }).catch((error: any) => { diagnostic.historySaveError = error instanceof Error ? error.message : String(error); });
           }
