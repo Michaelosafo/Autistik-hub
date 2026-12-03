@@ -326,6 +326,13 @@ function renderCarChoices() {
     return '<li data-action="select-car" data-index="'+i+'" class="'+(i===selectedCar?'selected':'')+'" style="--car-color:#'+item.color.toString(16).padStart(6,'0')+'"><span class="car-preview">'+preview+'</span><span class="car-name">'+item.name+'</span>'+(i===selectedCar?'<span class="car-selected">SELECTED</span>':'')+'</li>';
   }).join('');
   document.getElementById('selectedCarName').textContent=cars[selectedCar].name;
+  const hero=document.getElementById('selectedCarPreview');
+  if(hero){
+    const selected=cars[selectedCar];
+    hero.innerHTML=selected.model
+      ? '<img src="/hyperfocus/cars/'+selected.model.dir+'/thumb.png" alt="'+selected.name+' selected car preview">'
+      : carSilhouette(selected.color,selected.style);
+  }
 }
 function selectCar(i) {
   if(!Number.isInteger(i)||!cars[i])return;
