@@ -1,7 +1,7 @@
 import { json } from "@/lib/ai";
 import { getFiveDollarFootballMatchOdds, getFiveDollarFootballStatus } from "@/lib/fivedollarfootball";
 import { adminState } from "@/lib/admin";
-import { analyse, leagueCatalogue, leagueUpcomingFixtures, history, matchesOnDate, saveOdds, savePrediction, searchTeams, setResult, sportReady, teamFixtureChoices } from "@/lib/sport";
+import { analyse, leagueCatalogue, leagueUpcomingFixtures, history, matchesOnDate, saveOdds, savePrediction, saveValueScanSnapshot, valueScanHistory, searchTeams, setResult, sportReady, teamFixtureChoices } from "@/lib/sport";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -66,6 +66,8 @@ export async function POST(req: Request) {
             oddsProvider: "5DollarFootballAPI"
           };
           if (!odds) {
+            const scanDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Accra", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(f.date));
+            await saveValueScanSnapshot({ board: "SPORT", scanDate, fixtureId: Number(f.id), kickoff: String(f.date), fixture: f, results: [], diagnostics: diagnostic, provider: { fixtures: "API-Football", statistics: "API-Football", odds: "5DollarFootballAPI" } }).catch((error: any) => { diagnostic.historySaveError = error instanceof Error ? error.message : String(error); });
             scanDiagnostics.push(diagnostic);
             continue;
           }
@@ -172,11 +174,15 @@ export async function POST(req: Request) {
             const old = bestBySelection.get(k);
             if (!old || row.odds > old.odds) bestBySelection.set(k,row);
           }
-          rows.push(...bestBySelection.values());
+          const fixtureRows = [...bestBySelection.values()];
+          rows.push(...fixtureRows);
+          const scanDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Accra", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(f.date));
+          await saveValueScanSnapshot({ board: "SPORT", scanDate, fixtureId: Number(f.id), kickoff: String(f.date), fixture: f, results: fixtureRows, diagnostics: diagnostic, provider: { fixtures: "API-Football", statistics: "API-Football", odds: "5DollarFootballAPI" } }).catch((error: any) => { diagnostic.historySaveError = error instanceof Error ? error.message : String(error); });
           scanDiagnostics.push(diagnostic);
         }
         return json({ rows, diagnostics: scanDiagnostics, providers: { fixtures: "API-Football", statistics: "API-Football", odds: "5DollarFootballAPI" } });
       }
+      case "scanHistory": return json({ date: String(b.date || ""), rows: await valueScanHistory(String(b.date || ""), "SPORT") });
       case "dateMatches": return json({ matches: await matchesOnDate(String(b.date || "")), fixtureProvider: "API-Football" });
       case "teamFixtures": {
         const teamId = Number(b.teamId);
