@@ -36,6 +36,16 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
 .car-selected { color:#00f1ff; font-size:10px; font-weight:900; letter-spacing:1px; text-align:center; }
 .park-list li { padding:10px; margin:5px 0; background:#222; border-radius:6px; cursor:pointer; transition:0.2s; }
 .park-list li:hover, .park-list li.selected { background:#0066aa; border:1px solid #00ffff; }
+.track-preview { position:relative; height:126px; margin:12px 0 8px; overflow:hidden; border:1px solid #40536a; border-radius:12px; background:linear-gradient(#8ab9d4 0%,#b7cbd1 54%,#66734d 55%,#66734d 100%); box-shadow:inset 0 0 28px rgba(0,0,0,.3); }
+.track-preview:before { content:""; position:absolute; left:34%; right:34%; top:30%; bottom:-16%; background:linear-gradient(90deg,#242830,#45484d 48%,#242830); clip-path:polygon(35% 0,65% 0,100% 100%,0 100%); border-left:2px solid #f3f3e9; border-right:2px solid #f3f3e9; }
+.track-preview:after { content:""; position:absolute; left:49.2%; top:36%; bottom:0; width:1.6%; background:repeating-linear-gradient(to bottom,#ffe600 0 9px,transparent 9px 18px); transform:perspective(70px) rotateX(8deg); }
+.track-preview-label { position:absolute; z-index:2; left:12px; top:10px; padding:5px 9px; border-radius:7px; background:rgba(5,12,24,.72); color:#fff; font-size:12px; font-weight:800; letter-spacing:.4px; }
+.track-preview[data-track="1"] { background:linear-gradient(#a8c5d2 0%,#d0d9d2 48%,#315c36 49%,#315c36 100%); }
+.track-preview[data-track="2"] { background:linear-gradient(#e6b77e 0%,#f1d3a2 50%,#b99a68 51%,#b99a68 100%); }
+.track-preview[data-track="3"] { background:linear-gradient(#071426 0%,#172b46 52%,#101b2b 53%,#101b2b 100%); box-shadow:inset 0 0 25px rgba(0,220,255,.2); }
+.track-preview[data-track="3"]:before { background:linear-gradient(90deg,#111a2c,#26334a 48%,#111a2c); box-shadow:0 0 18px #00dfff; }
+.track-preview[data-track="3"]:after { background:repeating-linear-gradient(to bottom,#00eaff 0 9px,transparent 9px 18px); }
+.track-preview-caption { color:#b8c7d8; font-size:12px; line-height:1.4; margin-bottom:10px; }
 #mobileControls { display:none; position:fixed; z-index:1200; inset:auto 14px 22px 14px; justify-content:space-between; align-items:flex-end; pointer-events:none; }
 .touch-cluster { display:grid; grid-template-columns:repeat(3,52px); grid-template-rows:repeat(2,48px); gap:5px; pointer-events:auto; }
 .touch-key,.touch-fire { border:1px solid rgba(0,240,255,.8); background:rgba(5,15,30,.76); color:#fff; border-radius:12px; font-size:19px; font-weight:800; touch-action:none; user-select:none; }
@@ -85,6 +95,10 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
       <li data-action="select-park" data-index="2">Desert Highway</li>
       <li data-action="select-park" data-index="3">Night Neon Track</li>
     </ul>
+    <div id="trackPreview" class="track-preview" data-track="0" aria-label="City Circuit track preview">
+      <span class="track-preview-label">CITY CIRCUIT · TRACK PREVIEW</span>
+    </div>
+    <p class="track-preview-caption">Preview of the selected race environment. Your choice changes the scenery when the race starts.</p>
     <p>Selected: <span id="selectedParkName">City Circuit</span></p>
     <button class="btn" data-action="close-panel">Close</button>
   </div>
