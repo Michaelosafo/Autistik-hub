@@ -40,6 +40,7 @@ function initThree() {
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 });
   const road = new THREE.Mesh(roadGeo, roadMat);
   road.rotation.x = -Math.PI / 2;
+  road.position.z = 3000;
   road.receiveShadow = true;
   scene.add(road);
 
