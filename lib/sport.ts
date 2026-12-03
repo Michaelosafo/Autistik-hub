@@ -16,6 +16,32 @@ const BASE = "https://v3.football.api-sports.io";
 const TTL_MS = 6 * 3600_000;
 const sb = () => supabaseService();
 
+/** Durable day-by-day archive shared by SPORT and SUPER value scans. */
+export async function saveValueScanSnapshot(input: {
+  board: "SPORT" | "SUPER"; scanDate: string; fixtureId: number; kickoff: string;
+  fixture: any; results: any[]; diagnostics: any; provider?: Record<string, unknown>;
+}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.scanDate) || !Number.isSafeInteger(input.fixtureId) || input.fixtureId <= 0) throw new Error("Invalid daily scan archive key.");
+  // Separate numeric ranges because the archive unique key is (scan_date, fixture_id).
+  const fixtureId = input.board === "SUPER" ? 900000000000 + input.fixtureId : input.fixtureId;
+  const { error } = await sb().from("sport_value_scans").upsert({
+    scan_date: input.scanDate, fixture_id: fixtureId, kickoff: input.kickoff, fixture: input.fixture,
+    results: Array.isArray(input.results) ? input.results : [],
+    diagnostics: input.diagnostics ? [input.diagnostics] : [],
+    provider: { board: input.board, actualFixtureId: input.fixtureId, ...(input.provider || {}) },
+    scanned_at: new Date().toISOString(),
+  }, { onConflict: "scan_date,fixture_id" });
+  if (error) throw new Error("Could not save daily scan history: " + error.message);
+}
+
+export async function valueScanHistory(scanDate: string, board: "SPORT" | "SUPER") {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(scanDate)) throw new Error("Choose a valid scan date.");
+  const { data, error } = await sb().from("sport_value_scans").select("*")
+    .eq("scan_date", scanDate).contains("provider", { board }).order("kickoff", { ascending: true });
+  if (error) throw new Error("Could not load daily scan history: " + error.message);
+  return data || [];
+}
+
 export const sportReady = () => !!process.env.APIFOOTBALL_KEY;
 
 async function api(path: string, ttl = TTL_MS): Promise<any[]> {
