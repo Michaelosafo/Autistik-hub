@@ -47,16 +47,6 @@ const STEPS: [string, string][] = [
   ["The Fund reaches people", "Therapy, equipment, education and everyday essentials for autistic individuals and their families."],
 ];
 
-// The App's main tools, each opening its own screen.
-const PRODUCTS: { title: string; text: string; href: string; tag: string; icon: IconName; points: string[] }[] = [
-  { title: "Swap", text: "Trade any token at the best available price across leading DEXs.", href: "/swap", tag: "Trade", icon: "swap", points: ["BNB Chain, Base, Ethereum, Arbitrum, Solana", "Cross-chain in one step"] },
-  { title: "Stake", text: "Stake $AUTISTIK and earn BNB from platform fees.", href: "/stake", tag: "Earn", icon: "stake", points: ["Paid in BNB", "Up to 3x for longer locks"] },
-  { title: "Lockers", text: "Lock liquidity or team tokens on-chain, so buyers can trust a project.", href: "/lockers", tag: "Lock", icon: "lock", points: ["Liquidity and team tokens", "Public proof for buyers"] },
-  { title: "Launch Pad", text: "Launch your own token in minutes, with no code.", href: "/launchpad/new", tag: "Launch", icon: "launch", points: ["Liquidity locked or burned", "Live on the board straight away"] },
-  { title: "Token scanner", text: "Holders, whales, developer wallets and safety checks for any token.", href: "/analytics", tag: "Scanner", icon: "scan", points: ["Honeypot and tax checks", "Explained in plain words"] },
-  { title: "Wallet", text: "Your own self-custody wallet: your keys, your coins.", href: "/wallet", tag: "Wallet", icon: "wallet", points: ["Every network in one place", "Limit and stop-loss orders"] },
-];
-
 const COMMUNITY: { title: string; text: string; href: string; icon: IconName }[] = [
   { title: "Groups", text: "Spectrum Lounge for everyday conversation, and Support & Questions for the harder days.", href: "/community", icon: "groups" },
   { title: "Companions", text: "Believer and Purity, two AI companions to talk, plan and create with.", href: "/companions", icon: "chat" },
@@ -106,7 +96,7 @@ export default async function Home() {
             : <Link href="/login?next=/" className="me-pic labelled" aria-label="My Profile: sign in"><span className="me-pic-img"><Avatar className="me-av" alias="Me" url={null} logo /></span><span className="me-pic-l" aria-hidden="true">My Profile</span></Link>}
         </div>
         <nav className="lp-nav" aria-label="Website">
-          <a href="#products">Products</a><a href="#token">Token</a><a href="#community">Community</a><Link href="/fund">Fund</Link><Link href="/autism">About autism</Link>
+          <a href="#quick-tools">Features</a><a href="#token">Token</a><a href="#community">Community</a><Link href="/fund">Fund</Link><Link href="/autism">About autism</Link>
         </nav>
         <LangPicker /><DailyMood />
         <ThemeToggle />
@@ -124,8 +114,7 @@ export default async function Home() {
           <p><Words delay={1500} text="AUTISTIK brings autistic people, their families and supporters together in one global community, with simple, secure crypto tools built in. A share of all trading activity funds real-world support for autistic people." /></p>
           <p className="lp-why"><b>How it works:</b> <Words delay={1900} text="every swap, stake and token launch on AUTISTIK contributes to the AUTISTIK Fund, set up to cover therapy, equipment, education and everyday essentials. Plain language throughout, and never any pressure." /></p>
           <div className="lp-ctas" data-sq="up" style={{ ["--sd" as string]: "2300ms" }}>
-            <Link href="/app?menu=1" className="lp-btn gold xl">Open menu <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></Link>
-            <Link href={`/swap?chain=bsc&buy=${TOKEN_ADDRESS}`} className="lp-btn">Buy $AUTISTIK</Link>
+            <Link href={`/swap?chain=bsc&buy=${TOKEN_ADDRESS}`} className="lp-btn gold">Buy $AUTISTIK</Link>
           </div>
           {!user && <p className="lp-member">Part of the community? <Link href="/login?next=/">Sign in</Link> or <Link href="/login?mode=join&amp;next=/">join free</Link> to chat in the groups and save your settings.</p>}
         </div>
@@ -143,12 +132,24 @@ export default async function Home() {
         </div>
       </section>
 
-      <section data-sq="up" style={{ ["--sd" as string]: "150ms" }} className="lp-stats" aria-label="AUTISTIK in numbers">
+      <section data-sq="up" style={{ ["--sd" as string]: "150ms" }} className="lp-stats lp-stats-compact" aria-label="AUTISTIK token snapshot">
         <div><b>{usd(m?.priceUsd)}</b><span>$AUTISTIK price</span></div>
         <div><b>{usd(m?.marketCap)}</b><span>Market cap</span></div>
-        <div><b>{usd(m?.liquidityUsd)}</b><span>Liquidity</span></div>
-        <div><b>{board.length}</b><span>Tokens trending</span></div>
-        <div><b>{GROUPS.length}</b><span>Community groups</span></div>
+        <Link href={`/swap?chain=bsc&buy=${TOKEN_ADDRESS}`} className="lp-stat-buy">Buy $AUTISTIK <Arrow /></Link>
+      </section>
+
+      <section id="quick-tools" className="lp-quick" aria-label="Explore AUTISTIK">
+        <div className="lp-quick-head"><span className="lp-eyebrow">ONE HUB · MANY THINGS TO DO</span><h2>Explore what makes AUTISTIK different</h2><p>Post, launch, check, lock, play and connect — all in a few taps.</p></div>
+        <div className="lp-quick-grid">
+          <Link href="/board" className="lp-quick-card board"><span className="lp-quick-icon"><ToolIcon name="board" /></span><b>TIK Board</b><small>Post updates, share ideas and join the conversation</small><span className="lp-quick-go">Open board <Arrow /></span></Link>
+          <Link href="/launchpad/new" className="lp-quick-card launch"><span className="lp-quick-icon"><ToolIcon name="launch" /></span><b>Launch a token</b><small>Create and launch a token without writing code</small><span className="lp-quick-go">Launch now <Arrow /></span></Link>
+          <Link href="/analytics" className="lp-quick-card scan"><span className="lp-quick-icon"><ToolIcon name="scan" /></span><b>Token scanner</b><small>Check holders, wallets and token safety</small><span className="lp-quick-go">Scan a token <Arrow /></span></Link>
+          <Link href="/lockers" className="lp-quick-card lock"><span className="lp-quick-icon"><ToolIcon name="lock" /></span><b>Token lockers</b><small>Lock liquidity and team tokens with public proof</small><span className="lp-quick-go">Explore lockers <Arrow /></span></Link>
+          <Link href="/play" className="lp-quick-card play"><span className="lp-quick-icon"><ToolIcon name="race" /></span><b>Tik Play</b><small>Play Hyper Racing and other AUTISTIK games</small><span className="lp-quick-go">Play games <Arrow /></span></Link>
+          <Link href="/swap" className="lp-quick-card swap"><span className="lp-quick-icon"><ToolIcon name="swap" /></span><b>Swap</b><small>Trade tokens across supported networks</small><span className="lp-quick-go">Start swapping <Arrow /></span></Link>
+          <Link href="/stake" className="lp-quick-card stake"><span className="lp-quick-icon"><ToolIcon name="stake" /></span><b>Stake &amp; earn</b><small>Stake $AUTISTIK and earn platform-fee rewards</small><span className="lp-quick-go">See staking <Arrow /></span></Link>
+          <Link href="/community" className="lp-quick-card community"><span className="lp-quick-icon"><ToolIcon name="groups" /></span><b>Community</b><small>Meet people, join groups and find support</small><span className="lp-quick-go">Join community <Arrow /></span></Link>
+        </div>
       </section>
 
 
@@ -169,24 +170,6 @@ export default async function Home() {
         <ol data-sq="up" style={{ ["--sd" as string]: "200ms" }} className="lp-steps" aria-label="How it works">
           {STEPS.map(([t, x], i) => <li key={t}><span>{i + 1}</span><div><b>{t}</b><small>{x}</small></div></li>)}
         </ol>
-      </section>
-
-      <section id="products" className="lp-sec">
-        <div className="lp-head">
-          <div><div className="lp-eyebrow"><TypeText text="The App" /></div><h2><TypeText delay={300} text="Everything you need, in one place" /></h2><p><Words delay={900} text="Trade, earn, launch and stay protected from one app. Connect MetaMask, Trust Wallet, Binance Wallet, OKX or any WalletConnect wallet, or create a wallet with just your email." /></p></div>
-          <Link href="/app" className="lp-more">Open the App <Arrow /></Link>
-        </div>
-        <div data-sq="up" style={{ ["--sd" as string]: "300ms" }} className="lp-tools">
-          {PRODUCTS.map((p) => (
-            <Link key={p.href} href={p.href} className="lp-tool">
-              <div className="lp-tool-top"><span className="lp-ico"><ToolIcon name={p.icon} /></span><span className="lp-tag">{p.tag}</span></div>
-              <b>{p.title}</b>
-              <p>{p.text}</p>
-              <ul>{p.points.map((x) => <li key={x}>{x}</li>)}</ul>
-              <span className="lp-open">Open {p.title} <Arrow /></span>
-            </Link>
-          ))}
-        </div>
       </section>
 
       <section id="markets" className="lp-sec">
