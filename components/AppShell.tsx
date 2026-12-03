@@ -44,11 +44,12 @@ const MENU: { name: string; icon: string; tip: string; match: string[]; items: I
     { href: "/perps", name: "Perpetuals", note: "Long or short with leverage", icon: "i-trend" },
   ] },
   // Play: the games.
-  { name: "Tik Play", icon: "i-ball", tip: "All the games: Hyperfocus GP, Roll the Dice, Dice", match: ["/play", "/hyperfocus", "/dice", "/roll"], items: [
+  { name: "Tik Play", icon: "i-ball", tip: "All the games: Hyperfocus GP, Roll the Dice, Tik Mario and Dice", match: ["/play", "/hyperfocus", "/tik-mario", "/dice", "/roll"], items: [
     { href: "/play", name: "All games", note: "Every AUTISTIK game in one place", icon: "i-ball" },
-    { href: "/hyperfocus#race", name: "Hyperfocus GP", note: "Race every holder in 3D, with friends, or play to win", icon: "i-ball" },
-    { href: "/dice", name: "Dice", note: "Put chips in the pot, highest roll takes it all (play chips)", icon: "i-ball" },
+    { href: "/hyperfocus?launcher=hyper-racing#race", name: "Hyperfocus GP", note: "Open the 3D race directly; race with friends", icon: "i-ball" },
     { href: "/roll", name: "Roll the Dice", note: "Real AUTISTIK: $0.50 in, highest roll takes the pot (hold $10, 18+)", icon: "i-ball" },
+    { href: "/tik-mario/index.html", name: "Tik Mario", note: "Retro platform adventure starring the AUTISTIK mascot", icon: "i-ball" },
+    { href: "/dice", name: "Dice", note: "Put chips in the pot, highest roll takes it all (play chips)", icon: "i-ball" },
   ] },
   // Lock: lock liquidity or tokens, and everything that earns while it is locked.
   { name: "Lock", icon: "i-lock", tip: "Lockers, liquidity, staking, Susu savings and rewards", match: ["/lockers", "/liquidity", "/stake", "/susu", "/rewards"], items: [
