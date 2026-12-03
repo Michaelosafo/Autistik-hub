@@ -23,7 +23,7 @@ const RPCS = [
 
 /** Everything the browser itself needs to talk to. Server-side calls (price APIs, swaps) don't count here. */
 export const CONNECT_ALLOW = [
-  "'self'",
+  "'self'", "blob:",
   SUPABASE, wss(SUPABASE),
   ...RPCS, ...RPCS.map(wss),
   // Launch Pad and token tools read these chains in the browser.
