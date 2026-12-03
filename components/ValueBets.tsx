@@ -101,6 +101,16 @@ export default function ValueBets({ endpoint }: Props) {
   async function scanSuperDate(date:string) {
     setSuperScanDate(date);setLoading(true);setError("");setProgress("");setSuperRows([]);setDiagnostics([]);
     try {
+      // Historical dates must come from the saved archive, not the live fixture
+      // feed (which only contains upcoming games and current odds).
+      const archived=await post("scanHistory",{date});
+      const saved=Array.isArray(archived.rows)?archived.rows:[];
+      if(saved.length) {
+        setFixtures(saved.map((item:any)=>item.fixture).filter(Boolean).sort((a:any,b:any)=>Date.parse(a.date)-Date.parse(b.date)));
+        setSuperRows(sortRows(saved.flatMap((item:any)=>Array.isArray(item.results)?item.results:[])));
+        setDiagnostics(saved.flatMap((item:any)=>Array.isArray(item.diagnostics)?item.diagnostics:[]));
+        return;
+      }
       const data=await post("todayMatches",{date});
       const now=Date.now();
       const chosen=(Array.isArray(data.matches)?data.matches:[]).filter((f:any)=>{
@@ -111,7 +121,7 @@ export default function ValueBets({ endpoint }: Props) {
           (!status||["SCHEDULED","TIMED"].includes(status))&&TOP_COMPETITION.test(String(f.competition||""));
       }).sort((a:any,b:any)=>Date.parse(a.date)-Date.parse(b.date));
       setFixtures(chosen);
-      if(!chosen.length)setError("No upcoming SUPER fixtures from subscribed top competitions were returned for "+date+".");
+      if(!chosen.length)setError(date<ghanaDate(new Date())?"No archived SUPER scan exists for this past date. New daily scans will now be saved automatically; older browser-only rows cannot be reconstructed unless they were already saved as prediction snapshots.":"No upcoming SUPER fixtures from subscribed top competitions were returned for "+date+".");
       else {setLoading(false);await scanSuper(chosen,date,true);}
     } catch(e) {setError((e as Error).message);}
     finally {setLoading(false);}
