@@ -157,9 +157,10 @@ export async function POST(req: Request) {
                   : null;
                 const counterMarketAnalysis = {
                   direction: price > fairOdds ? "bookmaker_longer" : price < fairOdds ? "bookmaker_shorter" : "aligned",
-                  gapPoints: Math.abs(probability - implied),
+                  gapPoints: Math.abs(probability - noVig),
                   autistikProbability: probability,
                   bookmakerImpliedProbability: implied,
+                  bookmakerNoVigProbability: noVig,
                   counterSelection: counterName || null,
                   counterProbability: counterPick ? Number(counterPick.p) : null,
                   counterFairOdds: counterPick && Number(counterPick.p) > 0 ? +(100 / Number(counterPick.p)).toFixed(2) : null
