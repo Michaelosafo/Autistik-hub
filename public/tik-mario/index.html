@@ -31,6 +31,8 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 #456c2a}
 <header class="top"><div class="brand">★ AUTISTIK · TIK MARIO</div><div class="stats"><div class="stat">WORLD <b id="world">1-1</b></div><div class="stat">COINS <b id="coins">00</b></div><div class="stat">SCORE <b id="score">00000</b></div><div class="stat">LIVES <b id="lives">♥♥♥</b></div></div></header>
 <div class="frame"><canvas id="game" width="960" height="540" aria-label="Tik Mario platform game"></canvas>
 <div class="overlay" id="start"><div class="panel"><h1>TIK MARIO</h1><p>Run, jump and collect the glow coins with the AUTISTIK mascot. Explore colourful pixel worlds, dodge the grumbles and reach the portal!</p><p class="small">← → / A D to move · SPACE / ↑ to jump</p><button id="play">START ADVENTURE</button></div></div>
+<div class="overlay hidden" id="privacy"><div class="panel"><h1>WELCOME, PLAYER!</h1><p>Before you play, please read and accept the <a href="/privacy" target="_blank" rel="noopener" style="color:#b7f36b">Privacy Policy</a> and <a href="/terms" target="_blank" rel="noopener" style="color:#b7f36b">Terms of Use</a>. Your player name and game progress are saved on this device.</p><button id="accept">I AGREE &amp; CONTINUE</button></div></div>
+<div class="overlay hidden" id="player"><form class="panel" id="playerForm"><h1>CHOOSE YOUR NAME</h1><p>Your friends will know you by this name in AUTISTIK games.</p><input id="playerName" maxlength="16" autocomplete="nickname" required placeholder="Your player name" style="width:100%;height:48px;padding:0 12px;border-radius:7px;border:2px solid #85d8df;background:#091528;color:white;font:inherit"><p id="nameError" class="small" aria-live="polite"></p><button type="submit">LET'S PLAY!</button></form></div>
 <div class="overlay hidden" id="pause"><div class="panel"><h1>PAUSED</h1><p>Take a breather, hero.</p><button id="resume">CONTINUE</button></div></div>
 <div class="overlay hidden" id="finish"><div class="panel"><h1 id="finishTitle">WORLD CLEAR!</h1><p id="finishText">Great run!</p><button id="next">NEXT WORLD</button></div></div>
 </div>
@@ -102,8 +104,19 @@ function update(dt){
 }
 function hurt(){if(p.inv>0)return;lives--;updateHud();if(lives<=0){state='over';$('finishTitle').textContent='TRY AGAIN, HERO';$('finishText').textContent='You collected '+coins+' coins. Your score: '+score;$('next').textContent='RESTART';$('finish').classList.remove('hidden');return;}p.x=Math.max(30,p.x-150);p.y=300;p.vy=-200;p.inv=1.6;}
 function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop);}
-function start(){score=0;coins=0;lives=3;setup();state='play';$('start').classList.add('hidden');$('pause').classList.add('hidden');$('finish').classList.add('hidden');}
-$('play').onclick=start;$('resume').onclick=()=>{state='play';$('pause').classList.add('hidden');};
+function beginAdventure(){score=0;coins=0;lives=3;setup();state='play';$('start').classList.add('hidden');$('privacy').classList.add('hidden');$('player').classList.add('hidden');$('pause').classList.add('hidden');$('finish').classList.add('hidden');}
+function start(){
+ let consent=false,name='';
+ try{consent=localStorage.getItem('tik-mario-consent')==='1';name=localStorage.getItem('tik-mario-player')||'';}catch(e){}
+ $('start').classList.add('hidden');
+ if(!consent){$('privacy').classList.remove('hidden');return;}
+ if(!name){$('player').classList.remove('hidden');return;}
+ beginAdventure();
+}
+$('play').onclick=start;
+$('accept').onclick=()=>{try{localStorage.setItem('tik-mario-consent','1');localStorage.setItem('tik-mario-consent-at',new Date().toISOString());}catch(e){}$('privacy').classList.add('hidden');$('player').classList.remove('hidden');};
+$('playerForm').addEventListener('submit',e=>{e.preventDefault();const name=$('playerName').value.trim().replace(/\\s+/g,' ').slice(0,16);if(!name){$('nameError').textContent='Please enter a player name.';return;}try{localStorage.setItem('tik-mario-player',name);}catch(e){}beginAdventure();});
+$('resume').onclick=()=>{state='play';$('pause').classList.add('hidden');};
 $('next').onclick=()=>{if(state==='finish'&&world<2){world++;}else world=0;start();};
 document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp',' ','a','d','A','D','w','W'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=true;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=true;if(e.key===' '||e.key==='ArrowUp'||e.key.toLowerCase()==='w')keys.jump=true;if(e.key==='Escape'&&state==='play'){state='pause';$('pause').classList.remove('hidden');}});
 document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=false;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=false;});
