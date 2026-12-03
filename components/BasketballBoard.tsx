@@ -56,12 +56,12 @@ export default function BasketballBoard() {
     <section className="card stack" style={{ border: "2px solid var(--teal)", padding: 14 }}>
       <div className="stack" style={{ gap: 4 }}>
         <b>🏀 BASKETBALL · NBA ONLY</b>
-        <small className="muted">Fixtures/statistics: API-Basketball (API-Sports) · Odds: HoopsAPI · up to five bookmakers</small>
+        <small className="muted">Fixtures/statistics: API Ninjas · Odds: HoopsAPI · up to five bookmakers</small>
         <small className="muted">One strongest disagreement selection per match. Only Above 40% disagreement is displayed.</small>
       </div>
       <div className="notice stack" style={{ gap: 5 }}>
         <b>Provider connection</b>
-        <small className="muted">Basketball statistics key: {status?.basketballKeyConfigured ? "configured" : "not configured"}</small>
+        <small className="muted">API Ninjas key: {status?.basketballKeyConfigured ? "configured" : "not configured"}</small>
         <small className="muted">HoopsAPI key: {status?.oddsKeyConfigured ? "configured" : "not configured"}</small>
         <small className="muted">NBA odds feed: HoopsAPI · moneyline, spread and totals</small>
       </div>
