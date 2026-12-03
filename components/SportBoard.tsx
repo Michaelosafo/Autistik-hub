@@ -220,11 +220,24 @@ export default function SportBoard() {
     setDateMatchesBusy(true); setDateMatchesError(""); setDateMatches([]);
     setDailyValueRows([]); setDailyScanDiagnostics([]); setDailyScanError("");
     try {
+      // Always prefer the permanent archive. Provider fixture endpoints do not
+      // retain historical bookmaker prices, and past fixtures are not rescannable.
+      const archived = await api<{ rows: any[] }>("scanHistory", { date: dateToLoad });
+      const saved = Array.isArray(archived.rows) ? archived.rows : [];
+      if (saved.length) {
+        const matches = saved.map((item: any) => item.fixture).filter(Boolean).sort((a: any, b: any) => Date.parse(a.date) - Date.parse(b.date));
+        setDateMatches(matches);
+        setDateMatchesImportedCount(saved.length);
+        setDailyValueRows(saved.flatMap((item: any) => Array.isArray(item.results) ? item.results : []).sort((a: any, b: any) => Math.abs(Number(b.ev) || 0) - Math.abs(Number(a.ev) || 0)));
+        setDailyScanDiagnostics(saved.flatMap((item: any) => Array.isArray(item.diagnostics) ? item.diagnostics : []));
+        return;
+      }
       const d = await api<{ matches: any[]; importedCount?: number; fixtureProvider?: string }>("dateMatches", { date: dateToLoad });
       const matches = (Array.isArray(d.matches) ? d.matches : []).sort((a: any, b: any) => Date.parse(a.date) - Date.parse(b.date));
       setDateMatches(matches);
       setDateMatchesImportedCount(Number(d.importedCount ?? matches.length));
       if (!matches.length) setDateMatchesError("No matches were returned by API-Football for this date.");
+      else if (dateToLoad < accraDate()) setDailyScanError("No saved SPORT scan exists for this past date. Earlier browser-only disagreement scans were not stored, so those old odds selections cannot be reconstructed.");
       else void scanDateMatches(matches, dateToLoad);
     } catch (e) { setDateMatchesError((e as Error).message); }
     finally { setDateMatchesBusy(false); }
