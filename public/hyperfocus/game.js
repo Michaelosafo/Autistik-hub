@@ -2385,12 +2385,34 @@ function firstRun(next){
   };
 }
 $('#bLaunch').onclick=()=>{enterImmersive(true);firstRun(launchGame);};
+function requireRacingName(next){
+  if(me.nick&&me.nick!=='Racer'){next();return;}
+  const root=document.getElementById('hfFull')||document.body;
+  const veil=document.createElement('div');
+  veil.setAttribute('role','dialog');veil.setAttribute('aria-modal','true');veil.setAttribute('aria-labelledby','hfNameTitle');
+  veil.style.cssText='position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:22px;background:rgba(5,8,20,.94);font-family:system-ui,sans-serif;color:#fff';
+  const card=document.createElement('form');
+  card.style.cssText='width:min(420px,100%);padding:28px 22px;border:2px solid #27d9f3;border-radius:20px;background:linear-gradient(145deg,#18233c,#090f20);box-shadow:0 18px 60px #0009;text-align:center';
+  card.innerHTML='<h2 id="hfNameTitle" style="margin:0 0 10px;font-size:26px;color:#55eaff">Choose your racing name</h2><p style="margin:0 0 18px;color:#d7e1f2;line-height:1.5">This is how your friends will recognise you on the track.</p><input id="hfRacingName" maxlength="16" autocomplete="nickname" placeholder="Your player name" aria-label="Your racing name" required style="box-sizing:border-box;width:100%;height:50px;padding:0 14px;border:1px solid #64748b;border-radius:11px;background:#080e1c;color:#fff;font-size:17px"><p id="hfNameError" aria-live="polite" style="min-height:20px;color:#ff9b8f;font-size:13px"></p><button type="submit" style="width:100%;height:50px;border:0;border-radius:12px;background:linear-gradient(90deg,#00d7e8,#2678ff);color:#06111e;font-size:17px;font-weight:800">Continue to race</button>';
+  root.appendChild(veil);veil.appendChild(card);
+  const field=card.querySelector('#hfRacingName'),error=card.querySelector('#hfNameError');
+  field.focus();
+  card.addEventListener('submit',event=>{
+    event.preventDefault();
+    const name=field.value.trim().replace(/\\s+/g,' ').slice(0,16);
+    if(!name){error.textContent='Enter a name to continue.';field.focus();return;}
+    me.nick=name;
+    try{localStorage.setItem('pumprally-nick',name);}catch(e){}
+    const nickField=$('#nick');if(nickField)nickField.value=name;
+    veil.remove();next();
+  });
+}
 function launchGame(){
   if(HYPER_RACING_LAUNCH){
     $('#launchOv').hidden=true;
     $('#homeOv').hidden=true;
     saveLook();
-    hostStart();
+    requireRacingName(hostStart);
     return;
   }
   if(nr&&state==='lobby'){showLobby();return;}
