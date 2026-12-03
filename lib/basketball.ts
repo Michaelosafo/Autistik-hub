@@ -57,7 +57,7 @@ async function oddsApi() {
   // HoopsAPI documents periods.ft with moneyline, spread and total markets.
   // Normalize those into the scanner's shared market representation.
   const events = data.games.map((game: any) => {
-    const fullGame = game?.periods?.ft || {};
+    const fullGame = game?.periods?.ft || game?.providers || {};
     const bookmakers = Object.entries(fullGame).map(([key, markets]: [string, any]) => {
       const outcomes: any[] = [];
       const moneyline = markets?.moneyline;
@@ -82,7 +82,7 @@ async function oddsApi() {
       return { key, title: key, markets: marketList };
     }).filter((book: any) => book.markets.length);
     return {
-      id: String(game.game_id),
+      id: String(game.game_id ?? game.id ?? ""),
       home_team: game.home,
       away_team: game.away,
       commence_time: game.start_time,
