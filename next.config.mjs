@@ -23,6 +23,8 @@ const nextConfig = {
       { source: "/privacy.html", destination: "/safety", permanent: true },
       { source: "/autism.html", destination: "/autism", permanent: true },
       { source: "/how-to-buy", destination: "/buy", permanent: true },
+      // The standalone Hyper Racing page was a stripped-down duplicate. Keep all old links on the original scenic GP.
+      { source: "/hyper-racing/:path*", destination: "/hyperfocus", permanent: false },
       // The game arena is now Hyperfocus GP (app/hyperfocus). Old arena links land there.
       { source: "/arena", destination: "/hyperfocus", permanent: false },
       { source: "/arena/:chain/:token", destination: "/hyperfocus?chain=:chain&ca=:token", permanent: false },
