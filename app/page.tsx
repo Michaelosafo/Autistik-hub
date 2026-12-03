@@ -136,14 +136,14 @@ export default async function Home() {
       <section id="quick-tools" className="lp-quick" aria-label="Explore AUTISTIK">
         <div className="lp-quick-head"><span className="lp-eyebrow">ONE HUB · MANY THINGS TO DO</span><h2>Explore what makes AUTISTIK different</h2><p>Post, launch, check, lock, play and connect — all in a few taps.</p></div>
         <div className="lp-quick-grid">
-          <Link href="/board" className="lp-quick-card board"><b>TIK Board</b><small>Post updates, share ideas and join the conversation</small><span className="lp-quick-go">Open board <Arrow /></span></Link>
-          <Link href="/launchpad/new" className="lp-quick-card launch"><b>Launch a token</b><small>Create and launch a token without writing code</small><span className="lp-quick-go">Launch now <Arrow /></span></Link>
-          <Link href="/analytics" className="lp-quick-card scan"><b>Token scanner</b><small>Check holders, wallets and token safety</small><span className="lp-quick-go">Scan a token <Arrow /></span></Link>
-          <Link href="/lockers" className="lp-quick-card lock"><b>Token lockers</b><small>Lock liquidity and team tokens with public proof</small><span className="lp-quick-go">Explore lockers <Arrow /></span></Link>
-          <Link href="/play" className="lp-quick-card play"><b>Tik Play</b><small>Play Hyper Racing and other AUTISTIK games</small><span className="lp-quick-go">Play games <Arrow /></span></Link>
-          <Link href="/swap" className="lp-quick-card swap"><b>Swap</b><small>Trade tokens across supported networks</small><span className="lp-quick-go">Start swapping <Arrow /></span></Link>
-          <Link href="/stake" className="lp-quick-card stake"><b>Stake &amp; earn</b><small>Stake $AUTISTIK and earn platform-fee rewards</small><span className="lp-quick-go">See staking <Arrow /></span></Link>
-          <Link href="/community" className="lp-quick-card community"><b>Community</b><small>Meet people, join groups and find support</small><span className="lp-quick-go">Join community <Arrow /></span></Link>
+          <Link href="/board" className="lp-quick-card board" data-index="01 / COMMUNITY"><b>TIK Board</b><small>Post updates, share ideas and join the conversation</small><span className="lp-quick-go">Open board <Arrow /></span></Link>
+          <Link href="/launchpad/new" className="lp-quick-card launch" data-index="02 / CREATE"><b>Launch a token</b><small>Create and launch a token without writing code</small><span className="lp-quick-go">Launch now <Arrow /></span></Link>
+          <Link href="/analytics" className="lp-quick-card scan" data-index="03 / RESEARCH"><b>Token scanner</b><small>Check holders, wallets and token safety</small><span className="lp-quick-go">Scan a token <Arrow /></span></Link>
+          <Link href="/lockers" className="lp-quick-card lock" data-index="04 / TRUST"><b>Token lockers</b><small>Lock liquidity and team tokens with public proof</small><span className="lp-quick-go">Explore lockers <Arrow /></span></Link>
+          <Link href="/play" className="lp-quick-card play" data-index="05 / PLAY"><b>Tik Play</b><small>Play Hyper Racing and other AUTISTIK games</small><span className="lp-quick-go">Play games <Arrow /></span></Link>
+          <Link href="/swap" className="lp-quick-card swap" data-index="06 / TRADE"><b>Swap</b><small>Trade tokens across supported networks</small><span className="lp-quick-go">Start swapping <Arrow /></span></Link>
+          <Link href="/stake" className="lp-quick-card stake" data-index="07 / EARN"><b>Stake &amp; earn</b><small>Stake $AUTISTIK and earn platform-fee rewards</small><span className="lp-quick-go">See staking <Arrow /></span></Link>
+          <Link href="/community" className="lp-quick-card community" data-index="08 / CONNECT"><b>Community</b><small>Meet people, join groups and find support</small><span className="lp-quick-go">Join community <Arrow /></span></Link>
         </div>
       </section>
 
