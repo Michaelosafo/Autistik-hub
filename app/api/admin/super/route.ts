@@ -1,7 +1,7 @@
 import { json } from "@/lib/ai";
 import { getFiveDollarFootballMatchOdds, getFiveDollarFootballStatus } from "@/lib/fivedollarfootball";
 import { adminState } from "@/lib/admin";
-import { analyse, getLeagueCatalogue, getLeagueUpcomingFixtures, history, matchesOnDate, saveOdds, savePrediction, searchTeams, setResult, sportReady, teamFixtureChoices, todayCompetitionMatches, saveSuperSnapshot, settleSuperSnapshots, getSuperOddsPerformance } from "@/lib/sport-football-data";
+import { analyse, getLeagueCatalogue, getLeagueUpcomingFixtures, history, matchesOnDate, saveOdds, savePrediction, searchTeams, setResult, sportReady, teamFixtureChoices, todayCompetitionMatches, saveSuperSnapshot, saveValueScanSnapshot, valueScanHistory, settleSuperSnapshots, getSuperOddsPerformance } from "@/lib/sport-football-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -67,6 +67,8 @@ export async function POST(req: Request) {
             oddsProvider: "5DollarFootballAPI"
           };
           if (!odds) {
+            const scanDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Accra", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(f.date));
+            await saveValueScanSnapshot({ board: "SUPER", scanDate, fixtureId: Number(f.id), kickoff: String(f.date), fixture: f, results: [], diagnostics: diagnostic, provider: { fixtures: "football-data.org", statistics: "football-data.org", odds: "5DollarFootballAPI" } }).catch((error: any) => { diagnostic.historySaveError = error instanceof Error ? error.message : String(error); });
             scanDiagnostics.push(diagnostic);
             if (seenFixtures.size < fixtures.length) await new Promise(resolve => setTimeout(resolve, 4000));
             continue;
@@ -187,6 +189,8 @@ export async function POST(req: Request) {
               })).sort((a: any, b: any) => Number(b.odds) - Number(a.odds))
           }));
           rows.push(...fixtureRows);
+          const scanDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Accra", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(f.date));
+          await saveValueScanSnapshot({ board: "SUPER", scanDate, fixtureId: Number(f.id), kickoff: String(f.date), fixture: f, results: fixtureRows, diagnostics: diagnostic, provider: { fixtures: "football-data.org", statistics: "football-data.org", odds: "5DollarFootballAPI" } }).catch((error: any) => { diagnostic.historySaveError = error instanceof Error ? error.message : String(error); });
           if (analysis && fixtureRows.length) {
             await saveSuperSnapshot({
               homeId, awayId, home, away,
@@ -210,6 +214,7 @@ export async function POST(req: Request) {
         const performance = await getSuperOddsPerformance().catch(() => []);
         return json({ rows, diagnostics: scanDiagnostics, settled, performance });
       }
+      case "scanHistory": return json({ date: String(b.date || ""), rows: await valueScanHistory(String(b.date || ""), "SUPER") });
       case "dateMatches": return json({ matches: await matchesOnDate(String(b.date || "")), fixtureProvider: "football-data.org" });
       case "teamFixtures": {
         const teamId = Number(b.teamId);
