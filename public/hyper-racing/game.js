@@ -68,9 +68,9 @@ function buildRaceWorld() {
     const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(2.2,380),new THREE.MeshStandardMaterial({color:0x8b8c83,roughness:1}));
     shoulder.rotation.x=-Math.PI/2; shoulder.position.set(side*10.1,-.035,0); shoulder.receiveShadow=true; scene.add(shoulder); shoulderMeshes.push(shoulder);
     const edge=new THREE.Mesh(new THREE.PlaneGeometry(.16,380),new THREE.MeshBasicMaterial({color:0xf2f2e9}));
-    edge.rotation.x=-Math.PI/2; edge.position.set(side*8.95,.018,0); scene.add(edge);
+    edge.rotation.x=-Math.PI/2; edge.position.set(side*8.95,.018,0); scene.add(edge); shoulderMeshes.push(edge);
     const rail=new THREE.Mesh(new THREE.BoxGeometry(.16,.55,380),new THREE.MeshStandardMaterial({color:0x8d969c,metalness:.55,roughness:.4}));
-    rail.position.set(side*11.25,.36,0); rail.castShadow=true; scene.add(rail);
+    rail.position.set(side*11.25,.36,0); rail.castShadow=true; scene.add(rail); shoulderMeshes.push(rail);
   });
   for(let z=-180;z<190;z+=8){
     const mark=new THREE.Mesh(new THREE.PlaneGeometry(.72,3.7),new THREE.MeshBasicMaterial({color:0xffe600}));
@@ -133,7 +133,7 @@ function applyParkTheme(index) {
   const t=themes[index]||themes[0];
   scene.background=new THREE.Color(t.sky);scene.fog=new THREE.Fog(t.fog,t.fogNear,t.fogFar);
   groundMesh.material.color.setHex(t.ground);roadMesh.material.color.setHex(t.road);
-  sceneryItems.forEach(item=>{item.mesh.visible=item.theme===index;});
+  sceneryItems.forEach(item=>{item.mesh.visible=item.theme===index||item.theme===-1;});
   if(index===3){
     scene.traverse(obj=>{if(obj.isLight&&obj.type==='AmbientLight')obj.intensity=.95;});
   }
