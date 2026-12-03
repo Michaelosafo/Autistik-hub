@@ -184,7 +184,8 @@ function showMultiplayer() { openMenuPanel('multiPanel'); }
 function showSettings() { openMenuPanel('settingsPanel'); }
 function closePanel() {
   document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
-  if (!inRace) document.getElementById('mainMenu').style.display = 'block';
+  const menu = document.getElementById('mainMenu');
+  if (menu && document.getElementById('hud').style.display !== 'block') menu.style.display = 'block';
 }
 function selectCar(i) {
   selectedCar = i;
@@ -248,8 +249,8 @@ function startRace() {
     showNotification('3D graphics could not start on this device. Please enable hardware acceleration/WebGL and reload.');
     return;
   }
-  document.getElementById('mainMenu').style.display = 'none';
   closePanel();
+  document.getElementById('mainMenu').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
   inRace = true;
   if (car) { car.position.set(0,1.1,0); car.rotation.set(0,0,0); }
