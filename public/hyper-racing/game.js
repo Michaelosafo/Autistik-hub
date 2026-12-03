@@ -6,7 +6,7 @@ const racingSupabase = window.supabase?.createClient ? window.supabase.createCli
 let scene, camera, renderer, car, aiCars = [];
 let carModelTemplate = null, carModelLoading = false;
 const carModelCache = Object.create(null);
-let roadMesh = null, roadMarks = [];
+let roadMesh = null, roadMarks = [], groundMesh = null, shoulderMeshes = [], sceneryItems = [];
 let selectedCar = 0, selectedPark = 0;
 const cars = [
   { id:'future', name:'Future Racer', color:0x22cfff, speed:1.09, model:{dir:'future',front:-1,len:4.2,tint:'s_car'} },
@@ -44,21 +44,8 @@ function initThree() {
   dirLight.shadow.mapSize.height = 1024;
   scene.add(dirLight);
 
-  // Keep the original Autistik racing road and yellow centre dashes.
-  const roadGeo = new THREE.PlaneGeometry(300, 300);
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 });
-  roadMesh = new THREE.Mesh(roadGeo, roadMat);
-  roadMesh.rotation.x = -Math.PI / 2;
-  roadMesh.receiveShadow = true;
-  scene.add(roadMesh);
-  roadMarks = [];
-  for (let i = -140; i < 140; i += 8) {
-    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 3.5), new THREE.MeshBasicMaterial({ color: 0xffff00 }));
-    mark.rotation.x = -Math.PI / 2;
-    mark.userData.roadOffset = i;
-    mark.position.set(0, 0.02, i);
-    scene.add(mark); roadMarks.push(mark);
-  }
+  // Rebuild the original road as a proper race circuit with visible verges and scenery.
+  buildRaceWorld();
   createCar();
   spawnAI();
 
@@ -66,6 +53,90 @@ function initThree() {
   camera.lookAt(0, 0, 0);
   window.addEventListener('resize', onResize);
   animate();
+}
+
+function buildRaceWorld() {
+  sceneryItems = []; shoulderMeshes = []; roadMarks = [];
+  const groundMat = new THREE.MeshStandardMaterial({color:0x557448,roughness:1});
+  groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(360,380),groundMat);
+  groundMesh.rotation.x=-Math.PI/2; groundMesh.position.y=-.12; groundMesh.receiveShadow=true; scene.add(groundMesh);
+
+  roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(18,380),new THREE.MeshStandardMaterial({color:0x303238,roughness:.92}));
+  roadMesh.rotation.x=-Math.PI/2; roadMesh.receiveShadow=true; scene.add(roadMesh);
+
+  [-1,1].forEach(side=>{
+    const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(2.2,380),new THREE.MeshStandardMaterial({color:0x8b8c83,roughness:1}));
+    shoulder.rotation.x=-Math.PI/2; shoulder.position.set(side*10.1,-.035,0); shoulder.receiveShadow=true; scene.add(shoulder); shoulderMeshes.push(shoulder);
+    const edge=new THREE.Mesh(new THREE.PlaneGeometry(.16,380),new THREE.MeshBasicMaterial({color:0xf2f2e9}));
+    edge.rotation.x=-Math.PI/2; edge.position.set(side*8.95,.018,0); scene.add(edge);
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.16,.55,380),new THREE.MeshStandardMaterial({color:0x8d969c,metalness:.55,roughness:.4}));
+    rail.position.set(side*11.25,.36,0); rail.castShadow=true; scene.add(rail);
+  });
+  for(let z=-180;z<190;z+=8){
+    const mark=new THREE.Mesh(new THREE.PlaneGeometry(.72,3.7),new THREE.MeshBasicMaterial({color:0xffe600}));
+    mark.rotation.x=-Math.PI/2; mark.userData.roadOffset=z; mark.position.set(0,.025,z); scene.add(mark); roadMarks.push(mark);
+  }
+  // A continuous world horizon, plus roadside props that recycle as the player advances.
+  const makeBox=(w,h,d,mat,x,y,z,group=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;};
+  const treeTrunk=new THREE.MeshStandardMaterial({color:0x59402d,roughness:1});
+  const leafMats=[0x28623b,0x347b43,0x4b8c4b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
+  const buildingMats=[0x687681,0x89939b,0x4c5b68,0xb3a18b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.86}));
+  const rockMat=new THREE.MeshStandardMaterial({color:0x8d806b,roughness:1});
+  const cactusMat=new THREE.MeshStandardMaterial({color:0x347447,roughness:1});
+  const neonMat=new THREE.MeshStandardMaterial({color:0x16354c,metalness:.65,roughness:.3,emissive:0x003c68,emissiveIntensity:.8});
+  const lampMat=new THREE.MeshStandardMaterial({color:0x343b42,metalness:.65,roughness:.4});
+  for(let i=0;i<24;i++){
+    const z=-174+i*15;
+    [-1,1].forEach(side=>{
+      const x=side*(15+(i%3)*3);
+      const theme=i%4;
+      // City blocks: varied building silhouettes with lit window grids.
+      const building=makeBox(5+(i%3)*1.4,9+(i%5)*4,7+(i%2)*2,buildingMats[i%buildingMats.length],x,(9+(i%5)*4)/2,z);
+      sceneryItems.push({mesh:building,theme:0});
+      for(let row=0;row<3;row++)for(let col=0;col<2;col++){
+        const win=makeBox(.48,.72,.035,new THREE.MeshBasicMaterial({color:(i+row+col)%3?0xffd98a:0x8bdfff}),x-1.25+col*1.6,2.3+row*2.5,z+3.54);
+        sceneryItems.push({mesh:win,theme:0});
+      }
+      // Forest trees: trunk and layered crowns.
+      const trunk=makeBox(.7,3.4,.7,treeTrunk,x,1.7,z);
+      const crown=new THREE.Mesh(new THREE.ConeGeometry(2.6,5.4,7),leafMats[i%leafMats.length]);crown.position.set(x,5.4,z);crown.castShadow=true;scene.add(crown);
+      sceneryItems.push({mesh:trunk,theme:1},{mesh:crown,theme:1});
+      // Desert silhouettes: rocks and upright cacti.
+      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.8,0),rockMat);rock.scale.set(1.6,.8,1.1);rock.position.set(x,1,z);rock.castShadow=true;scene.add(rock);
+      const cactus=makeBox(.55,3.8,.55,cactusMat,x,1.9,z+4);
+      const cactusArm=makeBox(1.8,.45,.45,cactusMat,x+side*.7,2.5,z+4);
+      sceneryItems.push({mesh:rock,theme:2},{mesh:cactus,theme:2},{mesh:cactusArm,theme:2});
+      // Night circuit pylons and luminous roadside markers.
+      const pylon=makeBox(.5,6,.5,neonMat,x,3,z);
+      const glow=makeBox(2.3,.16,.22,new THREE.MeshBasicMaterial({color:0x00eaff}),x,5.8,z);
+      sceneryItems.push({mesh:pylon,theme:3},{mesh:glow,theme:3});
+    });
+    // Tall city lamps and forest clearings give the road a readable scale.
+    [-1,1].forEach(side=>{
+      const pole=makeBox(.18,6,.18,lampMat,side*12.4,3,z+5);
+      const arm=makeBox(1.5,.14,.14,lampMat,side*11.8,5.8,z+5);
+      const bulb=makeBox(.55,.16,.35,new THREE.MeshBasicMaterial({color:0xfff2bf}),side*11.1,5.7,z+5);
+      sceneryItems.push({mesh:pole,theme:0},{mesh:arm,theme:0},{mesh:bulb,theme:0});
+    });
+  }
+  applyParkTheme(selectedPark);
+}
+function applyParkTheme(index) {
+  selectedPark=index;
+  if(!scene||!groundMesh)return;
+  const themes=[
+    {sky:0x8ab9d4,fog:0x8ab9d4,ground:0x66734d,road:0x303238,fogNear:70,fogFar:330},
+    {sky:0x9bbdce,fog:0x9bbdce,ground:0x315c36,road:0x343638,fogNear:45,fogFar:260},
+    {sky:0xe6b77e,fog:0xe6b77e,ground:0xb99a68,road:0x3b3935,fogNear:55,fogFar:300},
+    {sky:0x071426,fog:0x071426,ground:0x101b2b,road:0x171e2b,fogNear:45,fogFar:260}
+  ];
+  const t=themes[index]||themes[0];
+  scene.background=new THREE.Color(t.sky);scene.fog=new THREE.Fog(t.fog,t.fogNear,t.fogFar);
+  groundMesh.material.color.setHex(t.ground);roadMesh.material.color.setHex(t.road);
+  sceneryItems.forEach(item=>{item.mesh.visible=item.theme===index;});
+  if(index===3){
+    scene.traverse(obj=>{if(obj.isLight&&obj.type==='AmbientLight')obj.intensity=.95;});
+  }
 }
 
 function makeFallbackCar(color) {
@@ -208,7 +279,17 @@ function animate(now=0) {
   requestAnimationFrame(animate);
   const dt = Math.min(.045,lastFrameAt ? (now-lastFrameAt)/1000 : .016);
   lastFrameAt = now;
-  if (roadMesh && car) { roadMesh.position.z=car.position.z; roadMarks.forEach(mark=>{mark.position.z=car.position.z+mark.userData.roadOffset;}); }
+  if (car && groundMesh) {
+    groundMesh.position.z=car.position.z;
+    roadMesh.position.z=car.position.z;
+    shoulderMeshes.forEach(mesh=>mesh.position.z=car.position.z);
+    roadMarks.forEach(mark=>{mark.position.z=car.position.z+mark.userData.roadOffset;});
+    sceneryItems.forEach(item=>{
+      const z=item.mesh.position.z;
+      if(z<car.position.z-190)item.mesh.position.z+=380;
+      else if(z>car.position.z+190)item.mesh.position.z-=380;
+    });
+  }
   if (inRace && car) {
     const accel = 34, brake = 58, maxSpeed = 62;
     if (keys['arrowup'] || keys['w']) velocity = Math.min(maxSpeed,velocity+accel*dt);
@@ -340,7 +421,10 @@ function selectPark(i) {
   selectedPark = i;
   document.getElementById('selectedParkName').textContent = parks[i];
   document.querySelectorAll('.park-list li').forEach((li, idx) => li.classList.toggle('selected', idx === i));
-  if (scene) scene.background = i === 3 ? new THREE.Color(0x000022) : new THREE.Color(0x87ceeb);
+  if (scene) applyParkTheme(i);
+  const preview=document.getElementById('trackPreview');
+  if(preview){preview.dataset.track=String(i);preview.setAttribute('aria-label',parks[i]+' track preview');}
+  document.querySelectorAll('.park-list li').forEach((li,idx)=>li.classList.toggle('selected',idx===i));
 }
 async function createRoom() {
   if (!racingSupabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
