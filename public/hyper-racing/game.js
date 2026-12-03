@@ -4,6 +4,7 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const racingSupabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 let scene, camera, renderer, car, aiCars = [];
+let carModelTemplate = null, carModelLoading = false;
 let selectedCar = 0, selectedPark = 0;
 let cars = [
   { name: 'Hyper Red', color: 0xff2222, speed: 1.2 },
@@ -58,47 +59,104 @@ function initThree() {
   animate();
 }
 
-function createCar() {
-  if (car) scene.remove(car);
+function makeFallbackCar(color) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 4.2), new THREE.MeshStandardMaterial({ color: cars[selectedCar].color, metalness: 0.75, roughness: 0.25 }));
-  body.castShadow = true;
-  group.add(body);
-  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 16);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
-  [[-1.1,-0.55,1.3],[1.1,-0.55,1.3],[-1.1,-0.55,-1.3],[1.1,-0.55,-1.3]].forEach(p => {
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.z = Math.PI/2;
-    w.position.set(...p);
-    group.add(w);
+  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.72, roughness: 0.24 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x101a2a, metalness: 0.35, roughness: 0.12, clearcoat: 1 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x090909, roughness: 0.88 });
+  const rim = new THREE.MeshStandardMaterial({ color: 0xb9c4ce, metalness: 0.85, roughness: 0.22 });
+  const chassis = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), paint);
+  chassis.scale.set(1.02, 0.32, 2.05);
+  chassis.position.y = 0.62;
+  chassis.castShadow = true;
+  group.add(chassis);
+  const cabin = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), glass);
+  cabin.scale.set(0.72, 0.38, 0.94);
+  cabin.position.set(0, 0.93, -0.12);
+  cabin.castShadow = true;
+  group.add(cabin);
+  const wheelGeo = new THREE.CylinderGeometry(0.43, 0.43, 0.28, 24);
+  [[-0.96,0.43,1.22],[0.96,0.43,1.22],[-0.96,0.43,-1.22],[0.96,0.43,-1.22]].forEach(([x,y,z]) => {
+    const wheel = new THREE.Mesh(wheelGeo, rubber);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(x,y,z);
+    wheel.castShadow = true;
+    group.add(wheel);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.3,16), rim);
+    hub.rotation.z = Math.PI / 2;
+    hub.position.set(x,y,z);
+    group.add(hub);
   });
-  // Headlights
-  [ -0.7, 0.7 ].forEach(x => {
-    const light = new THREE.SpotLight(0xffffcc, 2.5, 60, Math.PI/7);
-    light.position.set(x, 0.4, 2.1);
-    light.target.position.set(x, 0, 12);
-    group.add(light);
-    group.add(light.target);
+  [-0.65,0.65].forEach(x => {
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.38,0.12,0.08), new THREE.MeshBasicMaterial({color:0xfff4ce}));
+    head.position.set(x,0.68,2.0);
+    group.add(head);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.38,0.12,0.08), new THREE.MeshBasicMaterial({color:0xff1616}));
+    tail.position.set(x,0.68,-2.0);
+    group.add(tail);
   });
-  car = group;
-  car.position.y = 1.1;
-  scene.add(car);
+  return group;
 }
 
-function spawnAI() {
-  aiCars.forEach(c => scene.remove(c));
-  aiCars = [];
-  for (let i = 0; i < 3; i++) {
-    const g = new THREE.Group();
-    const b = new THREE.Mesh(new THREE.BoxGeometry(2,1,4), new THREE.MeshStandardMaterial({ color: 0x555555 + i*0x222222, metalness: 0.6 }));
-    b.castShadow = true;
-    g.add(b);
-    g.position.set(-6 + i*6, 1, -8 - i*4);
-    scene.add(g);
-    aiCars.push({ mesh: g, speed: 0.8 + Math.random()*0.4, offset: i });
+function cloneCarModel(color) {
+  const model = carModelTemplate.clone(true);
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  const scale = 4.2 / Math.max(size.z, size.x);
+  model.scale.setScalar(scale);
+  model.position.y -= bounds.min.y * scale;
+  model.traverse(node => {
+    if (!node.isMesh) return;
+    node.castShadow = true;
+    node.receiveShadow = true;
+    if (Array.isArray(node.material)) {
+      node.material = node.material.map(material => {
+        const copy = material.clone();
+        if (copy.color) copy.color.setHex(color);
+        return copy;
+      });
+    } else if (node.material) {
+      node.material = node.material.clone();
+      if (node.material.color) node.material.color.setHex(color);
+    }
+  });
+  const group = new THREE.Group();
+  group.add(model);
+  return group;
+}
+
+function createCar() {
+  if (!scene) return;
+  if (car) scene.remove(car);
+  car = carModelTemplate ? cloneCarModel(cars[selectedCar].color) : makeFallbackCar(cars[selectedCar].color);
+  car.position.set(0, 0, 0);
+  scene.add(car);
+
+  if (!carModelTemplate && !carModelLoading && THREE.GLTFLoader) {
+    carModelLoading = true;
+    new THREE.GLTFLoader().load('/api/hyper-racing/car', gltf => {
+      carModelTemplate = gltf.scene;
+      carModelLoading = false;
+      createCar();
+      spawnAI();
+    }, undefined, error => {
+      carModelLoading = false;
+      console.warn('Hyper Racing sports car model unavailable; using detailed fallback car.', error);
+    });
   }
 }
-
+function spawnAI() {
+  if (!scene) return;
+  aiCars.forEach(c => scene.remove(c.mesh || c));
+  aiCars = [];
+  const rivalColors = [0x164b9b, 0x15945b, 0xb7a21b];
+  for (let i = 0; i < 3; i++) {
+    const mesh = carModelTemplate ? cloneCarModel(rivalColors[i]) : makeFallbackCar(rivalColors[i]);
+    mesh.position.set(-6 + i*6, 0, -8 - i*4);
+    scene.add(mesh);
+    aiCars.push({ mesh, speed: 0.8 + Math.random()*0.4, offset: i });
+  }
+}
 function animate() {
   requestAnimationFrame(animate);
   if (inRace && car) {
