@@ -62,8 +62,8 @@ function initThree() {
   createCar();
   spawnAI();
 
-  camera.position.set(0, 5.5, -12);
-  camera.lookAt(0, 1, 9);
+  camera.position.set(0, 6, 18);
+  camera.lookAt(0, 0, 0);
   window.addEventListener('resize', onResize);
   animate();
 }
@@ -397,6 +397,7 @@ function startRace() {
   document.getElementById('hud').style.display = 'block';
   inRace = true; velocity=0; keys={};
   if (car) { car.position.set(0,0,0); car.rotation.set(0,0,0); }
+  camera.position.set(0,5.5,-12); camera.lookAt(0,1,9);
   spawnAI();
   document.getElementById('mobileControls').classList.add('active');
   startMusic();
@@ -408,7 +409,7 @@ function exitRace() {
   projectiles.splice(0).forEach(p=>scene&&scene.remove(p.mesh));
   document.getElementById('hud').style.display = 'none';
   document.getElementById('mainMenu').style.display = 'block';
-  if (camera) { camera.position.set(0,5.5,-12); camera.lookAt(0,1,9); }
+  if (camera) { camera.position.set(0,6,18); camera.lookAt(0,0,0); }
 }
 
 // Always enter at the game menu. Terms and Privacy remain accessible from Settings. 
