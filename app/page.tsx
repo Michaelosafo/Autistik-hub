@@ -115,6 +115,7 @@ export default async function Home() {
           {!user && <p className="lp-member">Part of the community? <Link href="/login?next=/">Sign in</Link> or <Link href="/login?mode=join&amp;next=/">join free</Link> to chat in the groups and save your settings.</p>}
         </div>
         <div className="lp-hero-side">
+          <img className="lp-hero-art" src="/bg/derp-gang.svg" alt="Three colourful AUTISTIK community characters representing different autistic people" width="720" height="460" fetchPriority="high" />
           {!user && (
             <div className="lp-auth" aria-label="New here? Join or sign in">
               <span className="lp-auth-new">New here?</span>
