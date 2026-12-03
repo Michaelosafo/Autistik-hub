@@ -5,12 +5,20 @@ const racingSupabase = window.supabase?.createClient ? window.supabase.createCli
 
 let scene, camera, renderer, car, aiCars = [];
 let carModelTemplate = null, carModelLoading = false;
+const carModelCache = Object.create(null);
+let roadMesh = null, roadMarks = [];
 let selectedCar = 0, selectedPark = 0;
-let cars = [
-  { name: 'Hyper Red', color: 0xff2222, speed: 1.2 },
-  { name: 'Night Blue', color: 0x2244ff, speed: 1.05 },
-  { name: 'Forest Green', color: 0x22aa44, speed: 0.95 },
-  { name: 'Gold Legend', color: 0xffd700, speed: 1.15 }
+const cars = [
+  { id:'future', name:'Future Racer', color:0x22cfff, speed:1.09, model:{dir:'future',front:-1,len:4.2,tint:'s_car'} },
+  { id:'retro', name:'Retro Rocket', color:0xff7a2f, speed:1.05, model:{dir:'retro',front:1,len:4.2} },
+  { id:'phantom', name:'Phantom GT', color:0x9aa4b4, speed:1.10, model:{dir:'phantom',axis:'z',front:1,len:4.2,tint:'carpaint_metalic_black',hide:['logo.001']} },
+  { id:'psycho', name:'CyberPsycho', color:0xb16cff, speed:1.08, model:{dir:'psycho',rotY:-1.0472,len:4.2} },
+  { id:'wedge', name:'Wedge', color:0xff3b5c, speed:1.10, style:'wedge' },
+  { id:'steel', name:'Steel Runner', color:0xc8ccd2, speed:1.04, style:'steel' },
+  { id:'ghost', name:'Neon Ghost', color:0x2fd0c9, speed:1.11, style:'ghost' },
+  { id:'buggy', name:'Dune Buggy', color:0xd6ad68, speed:0.98, style:'buggy' },
+  { id:'apex', name:'Apex GT', color:0xffd23f, speed:1.13, style:'apex' },
+  { id:'raptor', name:'Raptor X', color:0x9be36b, speed:1.02, style:'raptor' }
 ];
 let parks = ['City Circuit', 'Forest Park Trail', 'Desert Highway', 'Night Neon Track'];
 let inRace = false, velocity = 0, keys = {};
@@ -36,31 +44,21 @@ function initThree() {
   dirLight.shadow.mapSize.height = 1024;
   scene.add(dirLight);
 
-  // Better road
-  const roadGeo = new THREE.PlaneGeometry(30, 6200);
+  // Keep the original Autistik racing road and yellow centre dashes.
+  const roadGeo = new THREE.PlaneGeometry(300, 300);
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 });
-  const road = new THREE.Mesh(roadGeo, roadMat);
-  road.rotation.x = -Math.PI / 2;
-  road.position.z = 3000;
-  road.receiveShadow = true;
-  scene.add(road);
-
-  for (let i = -80; i < 6100; i += 16) {
-    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 7), new THREE.MeshBasicMaterial({ color: 0xffff00 }));
+  roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.rotation.x = -Math.PI / 2;
+  roadMesh.receiveShadow = true;
+  scene.add(roadMesh);
+  roadMarks = [];
+  for (let i = -140; i < 140; i += 8) {
+    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 3.5), new THREE.MeshBasicMaterial({ color: 0xffff00 }));
     mark.rotation.x = -Math.PI / 2;
-    mark.position.set(0, 0.025, i);
-    scene.add(mark);
+    mark.userData.roadOffset = i;
+    mark.position.set(0, 0.02, i);
+    scene.add(mark); roadMarks.push(mark);
   }
-
-  // Road shoulders and guard rails keep the original straight-track layout but give it depth.
-  const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x555b62, roughness: .92 });
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x9ba7b2, metalness: .72, roughness: .34 });
-  [-1,1].forEach(side => {
-    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(2,.12,6200), shoulderMat);
-    shoulder.position.set(side*16,-.03,3000); scene.add(shoulder);
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(.18,1.05,6200), railMat);
-    rail.position.set(side*17,.48,3000); rail.castShadow=true; scene.add(rail);
-  });
   createCar();
   spawnAI();
 
@@ -121,52 +119,65 @@ function makeFallbackCar(color) {
   add(new THREE.BoxGeometry(2.05,.09,.42),paint,0,1.31,-2.0);
   return group;
 }
-function cloneCarModel(color) {
-  const model = carModelTemplate.clone(true);
-  const bounds = new THREE.Box3().setFromObject(model);
-  const size = bounds.getSize(new THREE.Vector3());
-  const scale = 4.2 / Math.max(size.z, size.x);
-  model.scale.setScalar(scale);
-  model.position.y -= bounds.min.y * scale;
-  model.traverse(node => {
-    if (!node.isMesh) return;
-    node.castShadow = true;
-    node.receiveShadow = true;
-    if (Array.isArray(node.material)) {
-      node.material = node.material.map(material => {
-        const copy = material.clone();
-        if (copy.color) copy.color.setHex(color);
-        return copy;
-      });
-    } else if (node.material) {
-      node.material = node.material.clone();
-      if (node.material.color) node.material.color.setHex(color);
-    }
+function loadGarageModel(dir) {
+  if (!carModelCache[dir]) carModelCache[dir] = new Promise((resolve,reject) => {
+    if (!THREE.GLTFLoader) return reject(new Error('3D model loader unavailable'));
+    new THREE.GLTFLoader().load('/hyperfocus/cars/'+dir+'/scene.gltf', gltf => resolve(gltf.scene), undefined, reject);
   });
-  const group = new THREE.Group();
-  group.add(model);
+  return carModelCache[dir];
+}
+function cloneGarageModel(source, spec, color) {
+  const root=new THREE.Group(),inner=new THREE.Group(),model=source.clone(true);
+  inner.add(model);root.add(inner);
+  inner.rotation.y=spec.rotY!=null?spec.rotY:spec.axis==='z'?(spec.front>0?0:Math.PI):(spec.front>0?-Math.PI/2:Math.PI/2);
+  inner.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(inner),size=bounds.getSize(new THREE.Vector3());
+  inner.scale.setScalar(spec.len/Math.max(size.x,size.z));inner.updateMatrixWorld(true);
+  const fitted=new THREE.Box3().setFromObject(inner),center=fitted.getCenter(new THREE.Vector3());
+  inner.position.set(-center.x,-fitted.min.y,-center.z);
+  model.traverse(node=>{
+    if(!node.isMesh)return;node.castShadow=true;node.receiveShadow=true;
+    if(spec.hide&&node.material&&spec.hide.includes(node.material.name)){node.visible=false;return;}
+    const tint=material=>{const copy=material.clone();if(spec.tint&&copy.name===spec.tint&&copy.color)copy.color=new THREE.Color(color).lerp(new THREE.Color(0xffffff),.2);copy.needsUpdate=true;return copy;};
+    node.material=Array.isArray(node.material)?node.material.map(tint):tint(node.material);
+  });
+  return root;
+}
+function makeFallbackCar(color,style='apex') {
+  const group=new THREE.Group();
+  const paint=new THREE.MeshStandardMaterial({color,metalness:style==='steel'?.92:.68,roughness:style==='steel'?.34:.23});
+  const dark=new THREE.MeshStandardMaterial({color:0x111722,metalness:.55,roughness:.28});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x102338,metalness:.45,roughness:.12,clearcoat:1,clearcoatRoughness:.08});
+  const rubber=new THREE.MeshStandardMaterial({color:0x080a0d,roughness:.9});
+  const rim=new THREE.MeshStandardMaterial({color:0xc5d1dc,metalness:.92,roughness:.2});
+  const chrome=new THREE.MeshStandardMaterial({color:0x8797a7,metalness:.9,roughness:.22});
+  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;};
+  const w=style==='buggy'?2.05:style==='raptor'?2.45:2.25,L=style==='wedge'?4.6:style==='buggy'?3.8:4.25;
+  add(new THREE.BoxGeometry(w,.48,L),paint,0,.68,0);
+  add(new THREE.BoxGeometry(w*.94,.2,L*.25),paint,0,.91,L*.34);
+  add(new THREE.BoxGeometry(w*.9,.2,L*.22),paint,0,.9,-L*.35);
+  if(style!=='buggy'){add(new THREE.BoxGeometry(w*.72,.62,L*.4),glass,0,1.19,-.12);add(new THREE.BoxGeometry(w*.76,.12,L*.42),dark,0,1.49,-.12);}
+  else {[-1,1].forEach(side=>{add(new THREE.BoxGeometry(.09,.75,.09),chrome,side*.78,1.12,-.4);add(new THREE.BoxGeometry(.09,.75,.09),chrome,side*.78,1.12,.95);});add(new THREE.BoxGeometry(1.65,.08,.09),chrome,0,1.48,.25);}
+  add(new THREE.BoxGeometry(w*1.02,.18,.22),dark,0,.52,L*.5);add(new THREE.BoxGeometry(w*1.02,.18,.22),dark,0,.52,-L*.5);
+  [-1,1].forEach(side=>{add(new THREE.BoxGeometry(.12,.2,L*.62),dark,side*w*.5,.49,0);add(new THREE.BoxGeometry(.22,.12,.28),paint,side*w*.47,1.15,.72);});
+  const wheel=new THREE.CylinderGeometry(.43,.43,.3,24),hub=new THREE.CylinderGeometry(.24,.24,.32,18);
+  [[-w*.51,.48,L*.32],[w*.51,.48,L*.32],[-w*.51,.48,-L*.32],[w*.51,.48,-L*.32]].forEach(([x,y,z])=>{const a=add(wheel,rubber,x,y,z);a.rotation.z=Math.PI/2;const b=add(hub,rim,x,y,z);b.rotation.z=Math.PI/2;});
+  [-.72,.72].forEach(x=>{add(new THREE.BoxGeometry(.48,.13,.08),new THREE.MeshBasicMaterial({color:0xe9fbff}),x,.82,L*.51);add(new THREE.BoxGeometry(.48,.14,.08),new THREE.MeshBasicMaterial({color:0xff182d}),x,.82,-L*.51);});
+  if(style==='ghost')[-1,1].forEach(side=>add(new THREE.BoxGeometry(.06,.07,L*.72),new THREE.MeshBasicMaterial({color}),side*w*.48,.7,0));
+  if(['wedge','apex','raptor'].includes(style)){add(new THREE.BoxGeometry(w*.8,.08,.38),dark,0,1.25,-L*.48);[-.7,.7].forEach(x=>add(new THREE.BoxGeometry(.08,.32,.08),chrome,x,1.1,-L*.45));add(new THREE.BoxGeometry(w*.9,.09,.42),paint,0,1.3,-L*.48);}
+  if(style==='steel')for(let n=0;n<6;n++)add(new THREE.BoxGeometry(w*.7,.04,.1),dark,0,1.02+n*.055,-.5-n*.18);
   return group;
 }
-
 function createCar() {
-  if (!scene) return;
-  if (car) scene.remove(car);
-  car = carModelTemplate ? cloneCarModel(cars[selectedCar].color) : makeFallbackCar(cars[selectedCar].color);
-  car.position.set(0, 0, 0);
-  scene.add(car);
-
-  if (!carModelTemplate && !carModelLoading && THREE.GLTFLoader) {
-    carModelLoading = true;
-    new THREE.GLTFLoader().load('/api/hyper-racing/car', gltf => {
-      carModelTemplate = gltf.scene;
-      carModelLoading = false;
-      createCar();
-      spawnAI();
-    }, undefined, error => {
-      carModelLoading = false;
-      console.warn('Hyper Racing sports car model unavailable; using detailed fallback car.', error);
-    });
-  }
+  if(!scene)return;
+  const chosen=cars[selectedCar]||cars[0],index=selectedCar;
+  if(car)scene.remove(car);
+  car=makeFallbackCar(chosen.color,chosen.style||'apex');car.position.set(0,0,0);scene.add(car);
+  if(chosen.model)loadGarageModel(chosen.model.dir).then(source=>{
+    if(selectedCar!==index||!scene)return;
+    if(car)scene.remove(car);
+    car=cloneGarageModel(source,chosen.model,chosen.color);car.position.set(0,0,0);scene.add(car);spawnAI();
+  }).catch(error=>console.warn('Could not load '+chosen.name+' model; keeping fallback car.',error));
 }
 function spawnAI() {
   if (!scene) return;
@@ -175,7 +186,8 @@ function spawnAI() {
   const rivalColors = [0x164b9b, 0x15945b, 0xb7a21b, 0x8b35d6, 0xf06b24];
   const lanes = [-6,-3,0,3,6];
   for (let i = 0; i < 5; i++) {
-    const mesh = carModelTemplate ? cloneCarModel(rivalColors[i]) : makeFallbackCar(rivalColors[i]);
+    const aiStyles=['wedge','steel','ghost','buggy','apex'];
+    const mesh = makeFallbackCar(rivalColors[i],aiStyles[i]);
     mesh.position.set(lanes[i], 0, 24 + i*13);
     scene.add(mesh);
     aiCars.push({ mesh, speed: 27 + i*2.5, offset: i, lane: lanes[i] });
@@ -194,6 +206,7 @@ function animate(now=0) {
   requestAnimationFrame(animate);
   const dt = Math.min(.045,lastFrameAt ? (now-lastFrameAt)/1000 : .016);
   lastFrameAt = now;
+  if (roadMesh && car) { roadMesh.position.z=car.position.z; roadMarks.forEach(mark=>{mark.position.z=car.position.z+mark.userData.roadOffset;}); }
   if (inRace && car) {
     const accel = 34, brake = 58, maxSpeed = 62;
     if (keys['arrowup'] || keys['w']) velocity = Math.min(maxSpeed,velocity+accel*dt);
@@ -299,18 +312,27 @@ function closePanel() {
   const menu = document.getElementById('mainMenu');
   if (menu && document.getElementById('hud').style.display !== 'block') menu.style.display = 'block';
 }
+function carSilhouette(color,variant) {
+  const roof=variant==='buggy'?22:variant==='wedge'?11:16;
+  const path=variant==='buggy'?'M8 43 L13 30 L25 28 L32 13 L65 13 L75 29 L88 33 L94 43 Z':'M7 43 L12 31 L25 27 L34 '+roof+' L65 '+roof+' L77 29 L91 34 L95 43 Z';
+  return '<svg viewBox="0 0 102 58" role="img" aria-label="Car preview"><ellipse cx="51" cy="48" rx="43" ry="5" fill="#000" opacity=".35"/><path d="'+path+'" fill="#'+color.toString(16).padStart(6,'0')+'" stroke="#dbeafe" stroke-opacity=".7" stroke-width="1.5"/><path d="M35 27 L40 '+(roof+4)+' L64 '+(roof+4)+' L73 29 Z" fill="#13283b" stroke="#91a8bf"/><circle cx="27" cy="44" r="8" fill="#090d14" stroke="#b9c4ce" stroke-width="2"/><circle cx="77" cy="44" r="8" fill="#090d14" stroke="#b9c4ce" stroke-width="2"/></svg>';
+}
 function renderCarChoices() {
-  const list=document.getElementById('carList'); if(!list)return;
-  list.innerHTML=cars.map((item,i)=>'<li data-action="select-car" data-index="'+i+'" class="'+(i===selectedCar?'selected':'')+'" style="--car-color:#'+item.color.toString(16).padStart(6,'0')+'"><span class="car-preview" aria-hidden="true">🚗<i class="car-swatch"></i></span><span class="car-name">'+item.name+'</span></li>').join('');
+  const list=document.getElementById('carList');if(!list)return;
+  list.innerHTML=cars.map((item,i)=>{
+    const preview=item.model?'<img class="car-preview-img" src="/hyperfocus/cars/'+item.model.dir+'/thumb.png" alt="'+item.name+' car" loading="lazy">':'<span class="car-preview-svg">'+carSilhouette(item.color,item.style)+'</span>';
+    return '<li data-action="select-car" data-index="'+i+'" class="'+(i===selectedCar?'selected':'')+'" style="--car-color:#'+item.color.toString(16).padStart(6,'0')+'"><span class="car-preview">'+preview+'</span><span class="car-name">'+item.name+'</span>'+(i===selectedCar?'<span class="car-selected">SELECTED</span>':'')+'</li>';
+  }).join('');
   document.getElementById('selectedCarName').textContent=cars[selectedCar].name;
 }
 function selectCar(i) {
   if(!Number.isInteger(i)||!cars[i])return;
   selectedCar = i;
-  try{localStorage.setItem('hyper-racing-selected-car',String(i));}catch(e){}
+  try{localStorage.setItem('hyper-racing-selected-car',cars[i].id);}catch(e){}
   document.getElementById('selectedCarName').textContent = cars[i].name;
   document.querySelectorAll('.car-list li').forEach((li, idx) => li.classList.toggle('selected', idx === i));
   if (scene) createCar();
+  renderCarChoices();
 }
 function selectPark(i) {
   selectedPark = i;
@@ -390,7 +412,7 @@ function exitRace() {
 // Always enter at the game menu. Terms and Privacy remain accessible from Settings. 
 const initialMenu = document.getElementById('mainMenu');
 if (initialMenu) initialMenu.style.display = 'block';
-try{const saved=Number(localStorage.getItem('hyper-racing-selected-car'));if(Number.isInteger(saved)&&cars[saved])selectedCar=saved;}catch(e){}
+try{const saved=localStorage.getItem('hyper-racing-selected-car');const found=cars.findIndex(item=>item.id===saved);if(found>=0)selectedCar=found;}catch(e){}
 renderCarChoices();
 // Keep the menu usable even when WebGL is unavailable on a device.
 try { initThree(); } catch (err) { console.error('Hyper Racing graphics unavailable:', err); }
