@@ -1,7 +1,7 @@
-const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.supabase.co';
+const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.racingSupabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoZ2t2dGhjd2Z1bGxpaGdmeHltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjUxNDksImV4cCI6MjEwNzUwMTE0OX0.-ygv4Dz3CRXcPWbgO7FFA_1pzoTWgiIl0SRJpDmgr0I';
 // Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.
-const supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const racingSupabase = window.racingSupabase?.createClient ? window.racingSupabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 let scene, camera, renderer, car, aiCars = [];
 let selectedCar = 0, selectedPark = 0;
@@ -189,16 +189,16 @@ function selectPark(i) {
   scene.background = i === 3 ? new THREE.Color(0x000022) : new THREE.Color(0x87ceeb);
 }
 async function createRoom() {
-  if (!supabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
+  if (!racingSupabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
   const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-  const { data, error } = await supabase.from('racing_rooms').insert({ code, host_id: 'player', players: ['You'], status: 'waiting' }).select().single();
+  const { data, error } = await racingSupabase.from('racing_rooms').insert({ code, host_id: 'player', players: ['You'], status: 'waiting' }).select().single();
   if (error) { alert('Error creating room: ' + error.message); return; }
   roomCode = code;
   currentRoomId = data.id;
   document.getElementById('roomCode').textContent = code;
   showNotification('Room created! Share the code.');
   // Realtime subscribe
-  supabase.channel('room-' + code).on('postgres_changes', { event: '*', schema: 'public', table: 'racing_rooms', filter: 'code=eq.' + code }, payload => {
+  racingSupabase.channel('room-' + code).on('postgres_changes', { event: '*', schema: 'public', table: 'racing_rooms', filter: 'code=eq.' + code }, payload => {
     if (payload.new && payload.new.players) {
       document.getElementById('playersList').innerHTML = 'Players: ' + payload.new.players.join(', ');
       if (payload.new.players.length > 1) showNotification('Player joined the race!');
@@ -211,14 +211,14 @@ function sendInvite() {
   navigator.clipboard.writeText(link).then(() => alert('Invite link copied: ' + link));
 }
 async function joinRoom() {
-  if (!supabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
+  if (!racingSupabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
   const code = document.getElementById('joinCode').value.trim().toUpperCase();
   if (!code) return;
-  const { data, error } = await supabase.from('racing_rooms').select().eq('code', code).single();
+  const { data, error } = await racingSupabase.from('racing_rooms').select().eq('code', code).single();
   if (error || !data) { alert('Room not found'); return; }
   const players = data.players || [];
   if (!players.includes('You')) players.push('You');
-  await supabase.from('racing_rooms').update({ players }).eq('id', data.id);
+  await racingSupabase.from('racing_rooms').update({ players }).eq('id', data.id);
   roomCode = code;
   document.getElementById('roomCode').textContent = code;
   document.getElementById('playersList').innerHTML = 'Players: ' + players.join(', ');
