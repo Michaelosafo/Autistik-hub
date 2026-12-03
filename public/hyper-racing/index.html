@@ -1,28 +1,130 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex">
-  <meta http-equiv="refresh" content="0;url=/hyperfocus">
-  <title>Returning to Hyperfocus GP · AUTISTIK</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#204d37,#07130e 70%);color:#f3f7ef;font:16px system-ui,sans-serif;text-align:center}
-    main{max-width:440px;padding:30px;border:1px solid #5c9c70;border-radius:20px;background:#0b1d15eF;box-shadow:0 18px 60px #0008}
-    h1{margin:0 0 10px;color:#9ee6a7;font-size:clamp(25px,6vw,36px)}
-    p{line-height:1.6;color:#d5e7d8}
-    a{display:inline-block;margin-top:10px;padding:13px 22px;border-radius:12px;background:linear-gradient(110deg,#a6e56e,#36bd91);color:#07130e;text-decoration:none;font-weight:800}
-  </style>
-  <script>
-    (function(){var target='/hyperfocus'+window.location.search+window.location.hash;window.location.replace(target);})();
-  </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autistik & Hyper Racing</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; color: #fff; overflow: hidden; }
+#canvas { display: block; width: 100vw; height: 100vh; }
+.ui { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: auto; z-index: 1000; }
+.ui > * { pointer-events: auto; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; z-index: 99999; pointer-events: auto; touch-action: manipulation; }
+.modal-content { background: #1a1a2e; padding: 30px; border-radius: 15px; max-width: 520px; width: 90%; box-shadow: 0 0 40px rgba(0,255,255,0.4); }
+.modal h2 { color: #00ffff; margin-bottom: 15px; }
+.modal p { margin-bottom: 20px; line-height: 1.5; color: #ddd; }
+.btn { background: linear-gradient(45deg, #00ffff, #0088ff); color: #000; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 5px; transition: 0.2s; }
+.btn:hover { transform: scale(1.05); box-shadow: 0 0 20px #00ffff; }
+.btn.secondary { background: #333; color: #fff; }
+.menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: rgba(10,10,30,0.92); padding: 40px; border-radius: 20px; border: 2px solid #00ffff; min-width: 320px; }
+.menu h1 { font-size: 2.4em; background: linear-gradient(45deg, #00ffff, #ff00ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 25px; }
+.menu-btn { display: block; width: 100%; margin: 10px 0; }
+.panel { position: fixed; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: min(92vw, 520px); background: rgba(0,0,0,0.96); padding: 22px; border-radius: 16px; max-width: 520px; max-height: 82vh; overflow-y: auto; display: none; border: 2px solid #00ffff; box-shadow: 0 0 32px rgba(0,255,255,0.28); z-index: 1001; }
+.panel h3 { color: #00ffff; margin-bottom: 15px; }
+.car-list, .park-list { list-style:none; }
+.car-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.car-list li { min-width:0; min-height:122px; margin:0; padding:9px; display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; gap:6px; background:linear-gradient(145deg,#171b24,#0c111b); border:1px solid #343b49; border-radius:11px; cursor:pointer; transition:background .18s,border-color .18s,transform .18s; }
+.car-list li:hover { transform:translateY(-2px); border-color:#00dff5; }
+.car-list li.selected { background:linear-gradient(145deg,rgba(0,220,245,.2),rgba(0,115,255,.2)); border:2px solid #00eaff; box-shadow:0 0 18px rgba(0,225,255,.22); }
+.car-preview { width:100%; height:76px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:radial-gradient(ellipse at center,#26364a 0%,#10141c 72%); overflow:hidden; }
+.car-preview-img { width:100%; height:100%; object-fit:contain; display:block; }
+.car-preview-svg { width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+.car-preview-svg svg { width:100%; height:100%; }
+.car-name { font-weight:800; font-size:13px; text-align:center; color:#f4f8ff; }
+.car-selected { color:#00f1ff; font-size:10px; font-weight:900; letter-spacing:1px; text-align:center; }
+.park-list li { padding:10px; margin:5px 0; background:#222; border-radius:6px; cursor:pointer; transition:0.2s; }
+.park-list li:hover, .park-list li.selected { background:#0066aa; border:1px solid #00ffff; }
+#mobileControls { display:none; position:fixed; z-index:1200; inset:auto 14px 22px 14px; justify-content:space-between; align-items:flex-end; pointer-events:none; }
+.touch-cluster { display:grid; grid-template-columns:repeat(3,52px); grid-template-rows:repeat(2,48px); gap:5px; pointer-events:auto; }
+.touch-key,.touch-fire { border:1px solid rgba(0,240,255,.8); background:rgba(5,15,30,.76); color:#fff; border-radius:12px; font-size:19px; font-weight:800; touch-action:none; user-select:none; }
+.touch-key:active,.touch-fire:active { background:rgba(0,180,255,.65); }
+.touch-fire { width:76px; height:76px; border-radius:50%; color:#00f5ff; box-shadow:0 0 18px rgba(0,220,255,.25); pointer-events:auto; }
+@media (pointer:coarse) { #mobileControls.active { display:flex; } }
+@media (max-width:600px) { .panel { width:calc(100vw - 24px); padding:14px; max-height:84vh; } .panel .btn { min-height:46px; } .car-list { gap:8px; } .car-list li { min-height:112px; padding:7px; } .car-preview { height:68px; } .car-name { font-size:12px; } }
+.notification { position: fixed; bottom: 20px; left: 20px; background: #00aa44; padding: 15px 20px; border-radius: 10px; display: none; animation: slideIn 0.3s; z-index: 100; }
+@keyframes slideIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.hud { position: absolute; top: 10px; left: 10px; font-size: 1.2em; text-shadow: 0 0 5px #000; display: none; }
+#speed { font-size: 2.2em; color: #00ffff; }
+.settings label { display: block; margin: 12px 0; }
+@media (max-width: 600px) { .panel { width: calc(100vw - 32px); padding: 18px; max-height: 78vh; } .panel .btn { min-height: 46px; } }
+</style>
 </head>
 <body>
-  <main>
-    <h1>Hyperfocus GP</h1>
-    <p>Taking you back to the original scenic racing world with the green island, palm trees, racing road and your car garage.</p>
-    <a href="/hyperfocus">Open the original race</a>
-  </main>
+<canvas id="canvas"></canvas>
+<div class="ui">
+  <!-- The game menu now opens directly. Full Terms & Privacy remain available in Settings. -->
+
+  <div id="mainMenu" class="menu" style="display:block;">
+    <h1>Autistik & Hyper Racing</h1>
+    <button class="btn menu-btn" data-action="garage">Garage</button>
+    <button class="btn menu-btn" data-action="parks">Parks & Tracks</button>
+    <button class="btn menu-btn" data-action="multiplayer">Multiplayer / Invites</button>
+    <button class="btn menu-btn" data-action="settings">Settings</button>
+    <button class="btn menu-btn" data-action="start-race">Start Race</button>
+  </div>
+
+  <div id="garagePanel" class="panel">
+    <h3>Garage - Select Your Car</h3>
+    <ul class="car-list" id="carList">
+      <li data-action="select-car" data-index="0" class="selected">Hyper Red</li>
+      <li data-action="select-car" data-index="1">Night Blue</li>
+      <li data-action="select-car" data-index="2">Forest Green</li>
+      <li data-action="select-car" data-index="3">Gold Legend</li>
+    </ul>
+    <p>Selected: <span id="selectedCarName">Hyper Red</span></p>
+    <button class="btn" data-action="close-panel">Close</button>
+  </div>
+
+  <div id="parksPanel" class="panel">
+    <h3>Choose a Park / Track</h3>
+    <ul class="park-list" id="parkList">
+      <li data-action="select-park" data-index="0" class="selected">City Circuit</li>
+      <li data-action="select-park" data-index="1">Forest Park Trail</li>
+      <li data-action="select-park" data-index="2">Desert Highway</li>
+      <li data-action="select-park" data-index="3">Night Neon Track</li>
+    </ul>
+    <p>Selected: <span id="selectedParkName">City Circuit</span></p>
+    <button class="btn" data-action="close-panel">Close</button>
+  </div>
+
+  <div id="multiPanel" class="panel">
+    <h3>Multiplayer & Invites</h3>
+    <p>Room Code: <strong id="roomCode">----</strong></p>
+    <button class="btn" data-action="create-room">Create Room</button>
+    <button class="btn" data-action="send-invite">Copy Invite Link</button>
+    <input id="joinCode" placeholder="Enter room code" style="width:100%; padding:8px; margin:8px 0; background:#222; color:#fff; border:1px solid #00ffff;">
+    <button class="btn" data-action="join-room">Join Room</button>
+    <div id="playersList">Players: You</div>
+    <button class="btn" data-action="close-panel">Close</button>
+  </div>
+
+  <div id="settingsPanel" class="panel">
+    <h3>Settings</h3>
+    <label>Graphics: <select id="graphics" data-change="graphics"><option value="high" selected>High</option><option value="med">Medium</option><option value="low">Low</option></select></label>
+    <label>Music Volume: <input type="range" id="volume" min="0" max="100" value="60" data-input="volume"></label>
+    <button class="btn" data-action="toggle-music">Toggle Music</button>
+    <button class="btn secondary" data-action="full-terms">View Terms & Privacy</button>
+    <button class="btn" data-action="close-panel">Close</button>
+  </div>
+
+  <div id="notification" class="notification">Player joined!</div>
+
+  <div id="hud" class="hud">
+    Speed: <span id="speed">0</span> km/h<br>
+    <span style="color:#00eaff;font-size:13px;">WASD / Arrows · Space to fire</span><br>
+    <button class="btn" data-action="exit-race" style="margin-top:10px;">Exit to Menu</button>
+  </div>
+  <div id="mobileControls" aria-label="Touch racing controls">
+    <div class="touch-cluster">
+      <span></span><button class="touch-key" data-key="w">▲</button><span></span>
+      <button class="touch-key" data-key="a">◀</button><button class="touch-key" data-key="s">▼</button><button class="touch-key" data-key="d">▶</button>
+    </div>
+    <button class="touch-fire" data-action="fire">FIRE</button>
+  </div>
+</div>
+
+<script src="/hyper-racing/game.js?v=7" defer></script>
 </body>
 </html>

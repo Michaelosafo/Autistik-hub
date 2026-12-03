@@ -388,19 +388,8 @@ function setGraphics() {
   if (renderer) renderer.shadowMap.enabled = document.getElementById('graphics').value !== 'low';
 }
 function startRace() {
-  if (!renderer || !scene) {
-    showNotification('3D graphics could not start on this device. Please enable hardware acceleration/WebGL and reload.');
-    return;
-  }
-  closePanel();
-  document.getElementById('mainMenu').style.display = 'none';
-  document.getElementById('hud').style.display = 'block';
-  inRace = true; velocity=0; keys={};
-  if (car) { car.position.set(0,0,0); car.rotation.set(0,0,0); }
-  camera.position.set(0,5.5,-12); camera.lookAt(0,1,9);
-  spawnAI();
-  document.getElementById('mobileControls').classList.add('active');
-  startMusic();
+  // This page is the launch menu; the actual scenic 3D race is Hyperfocus GP.
+  window.location.assign('/hyperfocus');
 }
 function exitRace() {
   inRace = false; velocity=0; keys={};
@@ -418,7 +407,7 @@ if (initialMenu) initialMenu.style.display = 'block';
 try{const saved=localStorage.getItem('hyper-racing-selected-car');const found=cars.findIndex(item=>item.id===saved);if(found>=0)selectedCar=found;}catch(e){}
 renderCarChoices();
 // Keep the menu usable even when WebGL is unavailable on a device.
-try { initThree(); } catch (err) { console.error('Hyper Racing graphics unavailable:', err); }
+// Keep the launcher lightweight; Hyperfocus GP owns the active 3D race scene.
 
 // Auto-join from URL
 const params = new URLSearchParams(window.location.search);
