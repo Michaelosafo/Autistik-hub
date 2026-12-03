@@ -2361,7 +2361,7 @@ function firstRun(next){
     $('#launchOv').hidden=true;
     requestAnimationFrame(()=>{
       try{next();}catch(err){console.error('Hyperfocus launch failed:',err);}
-      if(!HYPER_RACING_LAUNCH&&!pendingRoom&&!(nr&&state==='lobby')&&!(PD.entry&&PD.entry.room&&ONSITE())){
+      if(!HYPER_RACING_LAUNCH&&state==='home'&&!pendingRoom&&!(nr&&state==='lobby')&&!(PD.entry&&PD.entry.room&&ONSITE())){
         $('#launchOv').hidden=true;
         $('#homeOv').hidden=false;
         wizHome();
@@ -2393,10 +2393,31 @@ function launchGame(){
     hostStart();
     return;
   }
-  if(nr&&state==='lobby'){showLobby();return;}if(PD.entry&&PD.entry.room&&ONSITE()){pdWait();return;}$('#homeOv').hidden=false;
-  if(pendingRoom){if(pendingHost||(me.nick&&me.nick!=='Racer')){const c=pendingRoom,h=pendingHost;pendingRoom=null;wizHome();joinWhenReady(c,h);}else{state='home';wizFlow='join';wizShow('car');}return;}
-  // Open the standalone game hub. A pending invite still routes into its room flow.
-  wizHome();}
+  if(nr&&state==='lobby'){showLobby();return;}
+  if(PD.entry&&PD.entry.room&&ONSITE()){pdWait();return;}
+  if(pendingRoom){
+    $('#homeOv').hidden=false;
+    if(pendingHost||(me.nick&&me.nick!=='Racer')){const c=pendingRoom,h=pendingHost;pendingRoom=null;wizHome();joinWhenReady(c,h);}
+    else{state='home';wizFlow='join';wizShow('car');}
+    return;
+  }
+  // Honour the mode selected on the landing page. Free play starts immediately
+  // with the saved player name, car and paint instead of opening the second menu.
+  const flow=pickedFlow();
+  readNick();
+  saveLook();
+  $('#launchOv').hidden=true;
+  if(flow==='friends'){
+    $('#homeOv').hidden=true;
+    soloOffline();
+    return;
+  }
+  // Paid and real-token races still need their wallet/token confirmation steps.
+  state='home';
+  $('#homeOv').hidden=false;
+  wizFlow=flow;
+  wizShow((FLOWS[flow]||FLOWS.friends)[0]);
+}
 /* the race type chosen on the page (Free play, Win $AUTISTIK, Real token race): PLAY GAME goes straight into it */
 function pickedFlow(){let f='friends';try{f=localStorage.getItem('hf-flow')||'friends';}catch(e){}const b=document.querySelector('#modeChips [data-flow="'+f+'"]');return b&&getComputedStyle(b).display!=='none'&&FLOWS[f]?f:'friends';}
 (function(){const row=$('#modeChips');if(!row)return;const show=()=>{const f=pickedFlow();row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.flow===f)));};
