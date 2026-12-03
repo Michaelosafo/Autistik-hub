@@ -26,9 +26,13 @@ async function basketballApi(path: string) {
     signal: AbortSignal.timeout(12_000)
   });
   const data: any = await response.json().catch(() => ({}));
-  if (!response.ok || (Array.isArray(data?.errors) && data.errors.length)) {
-    const detail = Array.isArray(data?.errors) ? JSON.stringify(data.errors) : data?.message || response.statusText;
-    throw new Error("API-Basketball (" + response.status + "): " + String(detail).slice(0, 180));
+  const apiErrors = data?.errors;
+  const hasApiErrors = Array.isArray(apiErrors) ? apiErrors.length > 0
+    : apiErrors && typeof apiErrors === "object" ? Object.keys(apiErrors).length > 0
+    : typeof apiErrors === "string" ? apiErrors.trim().length > 0 : false;
+  if (!response.ok || hasApiErrors) {
+    const detail = hasApiErrors ? JSON.stringify(apiErrors) : data?.message || response.statusText;
+    throw new Error("API-Basketball (" + response.status + "): " + String(detail).slice(0, 220));
   }
   cache.set("basketball:" + path, { until: Date.now() + ttl, value: data });
   return data;
@@ -151,26 +155,34 @@ export async function getBasketballStatus() {
 export async function scanBasketball() {
   const season = seasonFor();
   const now = new Date();
+  const windowEnd = now.getTime() + 7 * 24 * 60 * 60_000;
   const fixtures: any[] = [];
   const errors: string[] = [];
-  // Fetch today's and the next six days. API-Sports free quotas are limited,
-  // so the date-level response is cached and no per-fixture calls are made here.
-  for (let offset = 0; offset < 7; offset++) {
-    const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset));
-    const date = day.toISOString().slice(0,10);
-    try {
-      const data = await basketballApi("/games?date=" + date + "&league=12&season=" + encodeURIComponent(season) + "&timezone=Africa%2FAccra");
-      for (const game of Array.isArray(data?.response) ? data.response : []) {
-        const status = String(game?.status?.short || "").toUpperCase();
-        const kickoff = Date.parse(String(game?.date?.start || game?.date || ""));
-        if (!Number.isFinite(kickoff) || kickoff <= Date.now() || !["NS", "TBD", ""].includes(status)) continue;
-        if (!game?.teams?.home?.name || !game?.teams?.away?.name) continue;
-        fixtures.push(game);
-      }
-    } catch (error) { errors.push(date + ": " + (error instanceof Error ? error.message : String(error))); }
+  // One season-level request is cheaper and more reliable than seven date calls.
+  // Filter the returned NBA season schedule locally to the next seven days.
+  try {
+    const data = await basketballApi("/games?league=12&season=" + encodeURIComponent(season) + "&timezone=Africa%2FAccra");
+    for (const game of Array.isArray(data?.response) ? data.response : []) {
+      const status = String(game?.status?.short || "").toUpperCase();
+      const kickoff = Date.parse(String(game?.date?.start || game?.date || ""));
+      if (!Number.isFinite(kickoff) || kickoff <= now.getTime() || kickoff > windowEnd) continue;
+      if (!["NS", "TBD", ""].includes(status)) continue;
+      if (!game?.teams?.home?.name || !game?.teams?.away?.name) continue;
+      fixtures.push(game);
+    }
+    fixtures.sort((a, b) => Date.parse(String(a.date?.start || a.date)) - Date.parse(String(b.date?.start || b.date)));
+  } catch (error) {
+    errors.push("Fixtures: " + (error instanceof Error ? error.message : String(error)));
   }
-  const odds = await oddsApi();
-  const events = odds.events.filter((e: any) => Date.parse(e.commence_time) > Date.now());
+  let odds: any = { events: [], provider: "HoopsAPI", count: 0 };
+  let oddsFailure = "";
+  try {
+    odds = await oddsApi();
+  } catch (error) {
+    oddsFailure = error instanceof Error ? error.message : String(error);
+    errors.push("Odds: " + oddsFailure);
+  }
+  const events = (Array.isArray(odds?.events) ? odds.events : []).filter((e: any) => Date.parse(e.commence_time) > now.getTime());
   const rows: any[] = [], diagnostics: any[] = [];
   const used = new Set<string>();
   for (const fixture of fixtures) {
@@ -178,15 +190,15 @@ export async function scanBasketball() {
     const date = String(fixture.date?.start || fixture.date || "");
     const diagnostic: any = { fixture: home + " vs " + away, date, statsError: null, oddsMatched: false, bookmakers: [] };
     try {
-      const model = await modelFixture(fixture, season);
       const event = events.find((e: any) => fixtureMatch(e, fixture));
       if (!event) {
-        diagnostic.stats = "Recent form calculated";
-        diagnostic.oddsError = "No exact matching NBA event returned by HoopsAPI.";
+        diagnostic.oddsError = oddsFailure || "No exact matching NBA event returned by HoopsAPI.";
         diagnostics.push(diagnostic);
         continue;
       }
       diagnostic.oddsMatched = true;
+      // Only spend API-Sports calls on fixtures that have a usable odds event.
+      const model = await modelFixture(fixture, season);
       // Cap to five distinct bookmaker sources to keep the comparison consistent.
       const books = (Array.isArray(event.bookmakers) ? event.bookmakers : []).slice(0, 5);
       diagnostic.bookmakers = books.map((b: any)=>b.title || b.key);
@@ -250,7 +262,15 @@ export async function scanBasketball() {
   }
   rows.sort((a,b)=>b.disagreement-a.disagreement);
   return {
-    rows, diagnostics, fixtures: diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "Above 40% pick found" : "No pick reached 40% disagreement") })), fixturesFound: fixtures.length, oddsEvents: events.length,
+    rows, diagnostics, fixtures: [
+      ...fixtures.filter((fixture: any) => !diagnostics.some((item: any) => item.fixture === String(fixture.teams.home.name) + " vs " + String(fixture.teams.away.name))).map((fixture: any) => ({
+        fixture: String(fixture.teams.home.name) + " vs " + String(fixture.teams.away.name),
+        date: String(fixture.date?.start || fixture.date || ""),
+        oddsMatched: false, bookmakers: [], reason: oddsFailure || "Fixture loaded; odds matching not yet completed"
+      })),
+      ...diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "Above 40% pick found" : "No pick reached 40% disagreement") }))
+    ].sort((a: any, b: any) => Date.parse(a.date) - Date.parse(b.date)),
+    fixturesFound: fixtures.length, oddsEvents: events.length,
     season, errors, providers: { fixtures: "API-Basketball (API-Sports)", statistics: "Recent 5 completed games · points for/against", odds: "HoopsAPI · up to five bookmakers" }
   };
 }
