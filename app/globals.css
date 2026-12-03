@@ -8249,3 +8249,18 @@ body:has(.mood-page) .tik-hello, body:has(.mood-page) .mood-page { background: t
 .lp .lp-hero-art{display:block;width:100%;height:auto;max-height:none;margin:0;border-radius:28px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.22);background:transparent}
 .lp .lp-hero-art svg{display:block;width:100%;height:auto;max-height:440px}
 @media(max-width:900px){.lp .lp-hero-art{width:min(100%,620px);max-height:260px;margin:0 auto 6px}.lp .lp-hero-art svg{max-height:260px}}
+
+
+/* FIX: show the original six-person infinity artwork on mobile. A previous
+   homepage polish rule hid .lp-hero-art with display:none!important. */
+@media (max-width: 900px) {
+  .lp .lp-hero { grid-template-columns: minmax(0, 1fr); }
+  .lp .lp-hero-mark { grid-column: 1; grid-row: 1; }
+  .lp .lp-hero-side { grid-column: 1; grid-row: 2; order: 0; }
+  .lp .lp-hero-copy { grid-column: 1; grid-row: 3; }
+  .lp .lp-hero-art { display: block !important; width: 100%; max-width: 620px; max-height: none; margin: 0 auto 8px; border-radius: 24px; overflow: hidden; }
+  .lp .lp-hero-art svg { display: block; width: 100%; height: auto; max-height: 320px; }
+}
+@media (min-width: 901px) {
+  .lp .lp-hero-art { display: block !important; }
+}
