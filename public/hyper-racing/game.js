@@ -175,8 +175,10 @@ function createCar() {
   car=makeFallbackCar(chosen.color,chosen.style||'apex');car.position.set(0,0,0);scene.add(car);
   if(chosen.model)loadGarageModel(chosen.model.dir).then(source=>{
     if(selectedCar!==index||!scene)return;
+    const oldPosition=car?car.position.clone():new THREE.Vector3(0,0,0);
+    const oldRotation=car?car.rotation.clone():new THREE.Euler(0,0,0);
     if(car)scene.remove(car);
-    car=cloneGarageModel(source,chosen.model,chosen.color);car.position.set(0,0,0);scene.add(car);spawnAI();
+    car=cloneGarageModel(source,chosen.model,chosen.color);car.position.copy(oldPosition);car.rotation.copy(oldRotation);scene.add(car);spawnAI();
   }).catch(error=>console.warn('Could not load '+chosen.name+' model; keeping fallback car.',error));
 }
 function spawnAI() {
