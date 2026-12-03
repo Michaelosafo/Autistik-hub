@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101b32"><title>Tik Mario · AUTISTIK Play</title>
+<style>
+:root{color-scheme:dark;--ink:#eff7ff;--lime:#b7f36b;--cyan:#65e7ee;--panel:#14233d}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1426;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;touch-action:manipulation}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0%,#213d5a,#0b1426 70%)}
+.shell{width:min(100vw,1180px);padding:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;flex-wrap:wrap}
+.brand{font-weight:1000;letter-spacing:.08em;color:var(--lime);text-shadow:3px 3px #355522;font-size:clamp(18px,3vw,27px)}
+.stats{display:flex;gap:8px;flex-wrap:wrap}.stat{background:#14233d;border:2px solid #385477;border-radius:8px;padding:7px 10px;font-size:12px}
+.frame{position:relative;border:5px solid #7b8ea5;border-radius:13px;background:#a9dcdf;box-shadow:0 16px 55px #0009, inset 0 0 0 4px #1a2c48;overflow:hidden}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;touch-action:none}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#071324d9;padding:18px;text-align:center}
+.panel{width:min(460px,96%);padding:24px 20px;background:linear-gradient(145deg,#1b3150,#0e1c31);border:3px solid #85d8df;box-shadow:8px 8px 0 #07111e;border-radius:10px}
+h1{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:var(--lime);text-shadow:3px 3px #31531c}
+p{line-height:1.5;color:#d5e6f2;font-size:14px}
+button{font:inherit;cursor:pointer;border:2px solid #e2f8b2;border-radius:7px;background:linear-gradient(#baf36c,#7cbf43);color:#15240d;font-weight:1000;padding:12px 18px;box-shadow:0 4px 0 #456c2a}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #456c2a}
+.small{font-size:11px;color:#9eb6cb}.hidden{display:none!important}
+.controls{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}
+.pad{display:flex;gap:8px}.pad button{width:58px;height:52px;padding:0;font-size:22px;touch-action:none}
+.jump{min-width:105px;height:52px}
+.hint{font-size:11px;color:#a8bfd4;text-align:center}
+@media(min-width:850px){.shell{padding:18px}.controls{opacity:.85}.pad button{width:68px;height:52px}}
+@media(max-width:520px){.shell{padding:6px}.frame{border-width:3px}.stat{font-size:10px;padding:5px 7px}.controls{margin-top:7px}.pad button{width:52px;height:48px}.jump{height:48px;min-width:88px}.panel{padding:16px 12px}}
+</style></head>
+<body><main class="shell">
+<header class="top"><div class="brand">★ AUTISTIK · TIK MARIO</div><div class="stats"><div class="stat">WORLD <b id="world">1-1</b></div><div class="stat">COINS <b id="coins">00</b></div><div class="stat">SCORE <b id="score">00000</b></div><div class="stat">LIVES <b id="lives">♥♥♥</b></div></div></header>
+<div class="frame"><canvas id="game" width="960" height="540" aria-label="Tik Mario platform game"></canvas>
+<div class="overlay" id="start"><div class="panel"><h1>TIK MARIO</h1><p>Run, jump and collect the glow coins with the AUTISTIK mascot. Explore colourful pixel worlds, dodge the grumbles and reach the portal!</p><p class="small">← → / A D to move · SPACE / ↑ to jump</p><button id="play">START ADVENTURE</button></div></div>
+<div class="overlay hidden" id="pause"><div class="panel"><h1>PAUSED</h1><p>Take a breather, hero.</p><button id="resume">CONTINUE</button></div></div>
+<div class="overlay hidden" id="finish"><div class="panel"><h1 id="finishTitle">WORLD CLEAR!</h1><p id="finishText">Great run!</p><button id="next">NEXT WORLD</button></div></div>
+</div>
+<div class="controls"><div class="pad"><button data-key="left" aria-label="Move left">◀</button><button data-key="right" aria-label="Move right">▶</button></div><div class="hint">TIP: Jump on grumbles to bounce them away</div><div class="pad"><button class="jump" data-key="jump">JUMP ▲</button></div></div>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),W=960,H=540;
+ctx.imageSmoothingEnabled=false;
+const $=id=>document.getElementById(id);
+const keys={left:false,right:false,jump:false};let state='menu',last=0,camera=0,score=0,coins=0,lives=3,world=0,mascot=new Image(),mascotReady=false;
+mascot.src='/token-art/autistik-dog.webp';mascot.onload=()=>mascotReady=true;
+const levels=[
+ {name:'Green Hills',sky:'#8ed6d3',far:'#6bb5a1',ground:'#3f8a52',length:3900,platforms:[[440,390,140],[760,340,150],[1120,390,150],[1500,320,150],[1910,380,180],[2310,330,150],[2740,380,160],[3180,320,180]],coins:[[280,410],[490,345],[540,345],[810,295],[1180,345],[1550,275],[1600,275],[1970,335],[2380,285],[2800,335],[3230,275],[3300,275]],enemies:[650,1350,2100,2950]},
+ {name:'Sunset Valley',sky:'#f5b77e',far:'#ba806c',ground:'#a65e4e',length:4300,platforms:[[390,390,150],[700,320,150],[1060,360,170],[1450,290,150],[1840,370,160],[2250,310,160],[2680,360,170],[3100,285,160],[3540,350,180]],coins:[[430,345],[750,275],[1110,315],[1500,245],[1900,325],[2300,265],[2730,315],[3150,240],[3600,305]],enemies:[600,1260,2040,2880,3770]},
+ {name:'Moonlight Run',sky:'#5b669e',far:'#3e4a80',ground:'#3d6c70',length:4700,platforms:[[420,380,140],[770,300,140],[1150,360,150],[1570,285,150],[2010,355,150],[2450,290,160],[2890,350,150],[3340,270,160],[3800,340,180]],coins:[[460,335],[820,255],[1190,315],[1610,240],[2050,310],[2500,245],[2930,305],[3390,225],[3850,295]],enemies:[650,1360,2200,3040,3920]}
+];
+let p,platforms=[],pickups=[],enemies=[],particles=[],goal=0;
+function setup(){
+ const l=levels[world];camera=0;
+ platforms=[{x:0,y:470,w:520,h:90},{x:610,y:470,w:500,h:90},{x:1190,y:470,w:510,h:90},{x:1780,y:470,w:500,h:90},{x:2360,y:470,w:530,h:90},{x:2970,y:470,w:500,h:90},{x:3570,y:470,w:600,h:90},...l.platforms.map(([x,y,w])=>({x,y,w,h:18}))];
+ pickups=l.coins.map(([x,y])=>({x,y,got:false,spin:Math.random()*6}));
+ enemies=l.enemies.map(x=>({x,y:440,vx:1.2,alive:true,home:x}));
+ goal=l.length;p={x:70,y:390,vx:0,vy:0,w:42,h:48,on:false,inv:0,face:1};$('world').textContent=(world+1)+'-1';updateHud();
+}
+function updateHud(){$('coins').textContent=String(coins).padStart(2,'0');$('score').textContent=String(score).padStart(5,'0');$('lives').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x-camera),Math.round(y),w,h);}
+function background(){
+ const l=levels[world];ctx.fillStyle=l.sky;ctx.fillRect(0,0,W,H);
+ for(let i=0;i<8;i++){let x=((i*190-camera*.18)%(W+240)+W+240)%(W+240)-120;ctx.fillStyle='#ffffff66';ctx.fillRect(x,80+(i%3)*35,55,13);ctx.fillRect(x+14,68+(i%3)*35,28,12);}
+ for(let i=0;i<14;i++){let x=((i*150-camera*.32)%(W+180)+W+180)%(W+180)-80;ctx.fillStyle=l.far;ctx.beginPath();ctx.moveTo(x,470);ctx.lineTo(x+75,250+(i%4)*35);ctx.lineTo(x+155,470);ctx.fill();}
+}
+function drawMascot(x,y,w,h){
+ if(mascotReady){ctx.drawImage(mascot,Math.round(x-camera),Math.round(y),w,h);return;}
+ rect(x+9,y+5,25,29,'#f1c58d');rect(x+5,y+2,32,12,'#493b30');rect(x+12,y+17,5,5,'#101827');rect(x+27,y+17,5,5,'#101827');rect(x+8,y+35,11,12,'#ff8a38');rect(x+25,y+35,11,12,'#ff8a38');
+}
+function draw(){
+ background();
+ // ground and platforms
+ platforms.forEach(o=>{rect(o.x,o.y,o.w,o.h,levels[world].ground);rect(o.x,o.y,o.w,8,'#b7f36b');for(let x=o.x+8;x<o.x+o.w;x+=24)rect(x,o.y+16,12,7,'#ffffff20');});
+ // portal
+ rect(goal,382,24,88,'#f8dc72');rect(goal+6,390,12,72,'#6647a8');rect(goal+9,398,6,56,'#c4f3ff');
+ // coins
+ pickups.forEach(c=>{if(c.got)return;let bob=Math.sin(performance.now()/170+c.spin)*4;ctx.fillStyle='#ffdd57';ctx.fillRect(c.x-camera+7,c.y+bob,12,18);ctx.fillStyle='#fff4a6';ctx.fillRect(c.x-camera+10,c.y+3+bob,4,10);});
+ // enemies
+ enemies.forEach(e=>{if(!e.alive)return;rect(e.x-14,e.y+4,30,24,'#754a82');rect(e.x-10,e.y,22,22,'#bd83c5');rect(e.x-7,e.y+8,5,6,'#111827');rect(e.x+5,e.y+8,5,6,'#111827');rect(e.x-12,e.y+24,10,6,'#392b4a');rect(e.x+4,e.y+24,10,6,'#392b4a');});
+ if(p.inv<=0||Math.floor(performance.now()/90)%2===0)drawMascot(p.x,p.y,p.w,p.h);
+ particles.forEach(q=>{ctx.fillStyle=q.color;ctx.fillRect(q.x-camera,q.y,5,5);});
+ // subtle scanlines for handheld-era feel
+ ctx.fillStyle='#0c1b2b12';for(let y=0;y<H;y+=4)ctx.fillRect(0,y,W,1);
+}
+function hit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+function update(dt){
+ if(state!=='play')return;
+ const l=levels[world],speed=250,gravity=1450;
+ if(keys.left){p.vx=-speed;p.face=-1;}else if(keys.right){p.vx=speed;p.face=1;}else p.vx*=Math.pow(.001,dt);
+ if(keys.jump&&p.on){p.vy=-560;p.on=false;keys.jump=false;}
+ p.vy=Math.min(850,p.vy+gravity*dt);let oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.on=false;
+ p.x=Math.max(0,Math.min(goal+50,p.x));
+ platforms.forEach(o=>{if(p.x+p.w>o.x&&p.x<o.x+o.w&&oldY+p.h<=o.y+5&&p.y+p.h>=o.y&&p.vy>=0){p.y=o.y-p.h;p.vy=0;p.on=true;}});
+ if(p.y>H+80){hurt();}
+ pickups.forEach(c=>{if(!c.got&&Math.abs((p.x+p.w/2)-c.x)<25&&Math.abs((p.y+p.h/2)-c.y)<30){c.got=true;coins++;score+=100;updateHud();}});
+ enemies.forEach(e=>{if(!e.alive)return;e.x+=e.vx*dt*65;if(Math.abs(e.x-e.home)>65)e.vx*=-1;
+ const box={x:e.x-14,y:e.y,w:30,h:30};if(hit(p,box)){if(p.vy>100&&oldY+p.h<=e.y+8){e.alive=false;p.vy=-390;score+=250;updateHud();}else if(p.inv<=0)hurt();}});
+ if(p.inv>0)p.inv-=dt;
+ camera=Math.max(0,Math.min(goal-W+180,p.x-W*.34));
+ if(p.x>goal-30){state='finish';$('finishTitle').textContent=world===2?'YOU DID IT!':'WORLD CLEAR!';$('finishText').textContent='Coins: '+coins+' · Score: '+score;$('next').textContent=world===2?'PLAY AGAIN':'NEXT WORLD';$('finish').classList.remove('hidden');}
+ particles=particles.filter(q=>q.life>0);particles.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=500*dt;q.life-=dt;});
+}
+function hurt(){if(p.inv>0)return;lives--;updateHud();if(lives<=0){state='over';$('finishTitle').textContent='TRY AGAIN, HERO';$('finishText').textContent='You collected '+coins+' coins. Your score: '+score;$('next').textContent='RESTART';$('finish').classList.remove('hidden');return;}p.x=Math.max(30,p.x-150);p.y=300;p.vy=-200;p.inv=1.6;}
+function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop);}
+function start(){score=0;coins=0;lives=3;setup();state='play';$('start').classList.add('hidden');$('pause').classList.add('hidden');$('finish').classList.add('hidden');}
+$('play').onclick=start;$('resume').onclick=()=>{state='play';$('pause').classList.add('hidden');};
+$('next').onclick=()=>{if(state==='finish'&&world<2){world++;}else world=0;start();};
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp',' ','a','d','A','D','w','W'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=true;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=true;if(e.key===' '||e.key==='ArrowUp'||e.key.toLowerCase()==='w')keys.jump=true;if(e.key==='Escape'&&state==='play'){state='pause';$('pause').classList.remove('hidden');}});
+document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=false;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=false;});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const down=e=>{e.preventDefault();keys[k]=true;};const up=e=>{e.preventDefault();keys[k]=false;};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);});
+let pauseBtn=null;canvas.addEventListener('pointerdown',()=>{if(state==='play')keys.jump=true;});
+setup();requestAnimationFrame(loop);
+})();
+</script></body></html>
