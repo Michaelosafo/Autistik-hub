@@ -23,7 +23,7 @@ h1{margin:0 0 28px;text-align:center;font-size:clamp(32px,7vw,58px);line-height:
 .car-list,.park-list{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .car-list li,.park-list li{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border:1px solid #365578;border-radius:12px;background:#101a31;cursor:pointer}
 .car-list li.selected,.park-list li.selected{border:2px solid #16e7ef;background:#10294a}
-.car-preview{width:104px;flex:0 0 104px;display:flex;align-items:center;justify-content:center;min-height:64px;border-radius:10px;background:radial-gradient(ellipse at 50% 65%,#234365,#0b1428 72%);overflow:hidden}.car-preview-img{display:block;width:100%;height:64px;object-fit:contain;filter:drop-shadow(0 5px 5px #0009)}.car-preview-svg svg{width:100%;height:64px}.selected-car-preview{display:flex;align-items:center;justify-content:center;min-height:150px;margin:12px 0;padding:12px;border:1px solid #315477;border-radius:16px;background:radial-gradient(ellipse at 50% 70%,#1c4265,#0b1428 72%)}.selected-car-preview img{display:block;width:min(100%,420px);height:150px;object-fit:contain;filter:drop-shadow(0 12px 10px #000b)}.selected-car-preview svg{width:min(100%,420px);height:150px}.car-name{font-weight:800;font-size:13px}.car-selected{font-size:10px;color:#30e8ef}
+.car-preview{width:104px;flex:0 0 104px;display:flex;align-items:center;justify-content:center;min-height:64px;border-radius:10px;background:radial-gradient(ellipse at 50% 65%,#234365,#0b1428 72%);overflow:hidden}.car-preview-img{display:block;width:100%;height:64px;object-fit:contain;filter:drop-shadow(0 5px 5px #0009)}.car-preview-fallback{display:block;width:100%;height:64px}.car-preview img{position:relative;z-index:1}.car-preview-fallback{position:absolute;inset:0}.car-preview{position:relative}.selected-car-preview{position:relative}.selected-car-preview .car-preview-fallback{height:150px}.selected-car-preview img{position:relative;z-index:1}.car-preview-svg svg{width:100%;height:64px}.selected-car-preview{display:flex;align-items:center;justify-content:center;min-height:150px;margin:12px 0;padding:12px;border:1px solid #315477;border-radius:16px;background:radial-gradient(ellipse at 50% 70%,#1c4265,#0b1428 72%)}.selected-car-preview img{display:block;width:min(100%,420px);height:150px;object-fit:contain;filter:drop-shadow(0 12px 10px #000b)}.selected-car-preview svg{width:min(100%,420px);height:150px}.car-name{font-weight:800;font-size:13px}.car-selected{font-size:10px;color:#30e8ef}
 .field{width:100%;min-height:50px;margin:8px 0;padding:10px 12px;border:1px solid #20dce9;background:#111827;color:#fff;border-radius:8px}
 .inline-actions{display:flex;flex-wrap:wrap;gap:10px}.inline-actions .action{flex:1 1 160px}
 a{color:#42e8ef}
@@ -43,7 +43,8 @@ a{color:#42e8ef}
 </nav>
 <section class="panel" id="garagePanel">
 <h2>Garage</h2><p>Choose the car you want to take into your race.</p>
-<p>Selected car: <strong id="selectedCarName">Future Racer</strong></p>\n<div class="selected-car-preview" id="selectedCarPreview" aria-live="polite"><img src="/hyperfocus/cars/future/thumb.png" alt="Future Racer preview"></div>
+<p>Selected car: <strong id="selectedCarName">Future Racer</strong></p>
+<div class="selected-car-preview" id="selectedCarPreview" aria-live="polite"><img src="/hyperfocus/cars/future/thumb.png" alt="Future Racer preview"></div>
 <ul class="car-list" id="carList"></ul>
 <button class="action close" type="button" data-action="close-panel">Back to Menu</button>
 </section>
