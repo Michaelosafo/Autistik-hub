@@ -4,7 +4,7 @@ export const metadata = { title: "Tik Play · AUTISTIK games", description: "All
 
 /** Tik Play: the collection of AUTISTIK games. Add a game here (and to the Tik Play menu in AppShell) to list it. */
 const GAMES: { href: string; emoji: string; name: string; tag: string; about: string; color: string }[] = [
-  { href: "/hyperfocus#race", emoji: "🏎️", name: "Autistik Hyper Racing", tag: "High-energy 3D racing", about: "Open the playable 3D race directly. Accept the privacy terms, choose your racing name, then race with friends.", color: "#EA580C" },
+  { href: "/hyperfocus?launcher=hyper-racing#race", emoji: "🏎️", name: "Autistik Hyper Racing", tag: "High-energy 3D racing", about: "Open the 3D race directly. Accept the privacy terms, choose your racing name, then race with friends.", color: "#EA580C" },
   { href: "/roll", emoji: "🎲", name: "Roll the Dice", tag: "Real AUTISTIK · 18+", about: "Hold $10 of AUTISTIK, put $0.50 in the pot, roll two dice: the highest roll takes it all.", color: "#F0B90B" },
   { href: "/dice", emoji: "🎯", name: "Dice", tag: "Free chips · no money", about: "Put free play chips in the pot every 30 seconds. Highest roll wins the chips.", color: "#7C3AED" },
 ];
