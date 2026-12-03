@@ -1,7 +1,7 @@
-const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.racingSupabase.co';
+const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoZ2t2dGhjd2Z1bGxpaGdmeHltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjUxNDksImV4cCI6MjEwNzUwMTE0OX0.-ygv4Dz3CRXcPWbgO7FFA_1pzoTWgiIl0SRJpDmgr0I';
 // Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.
-const racingSupabase = window.racingSupabase?.createClient ? window.racingSupabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const racingSupabase = window.supabase?.createClient ? window.racingSupabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 let scene, camera, renderer, car, aiCars = [];
 let selectedCar = 0, selectedPark = 0;
@@ -171,22 +171,32 @@ function setVolume() {
 // UI
 // One synchronous acceptance handler for inline taps and delegated mobile clicks.
 function showFullTerms() { window.location.href = '/terms'; }
-function showGarage() { document.getElementById('garagePanel').style.display = 'block'; }
-function showParks() { document.getElementById('parksPanel').style.display = 'block'; }
-function showMultiplayer() { document.getElementById('multiPanel').style.display = 'block'; }
-function showSettings() { document.getElementById('settingsPanel').style.display = 'block'; }
-function closePanel() { document.querySelectorAll('.panel').forEach(p => p.style.display = 'none'); }
+function openMenuPanel(panelId) {
+  const menu = document.getElementById('mainMenu');
+  if (menu) menu.style.display = 'none';
+  document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+  const panel = document.getElementById(panelId);
+  if (panel) panel.style.display = 'block';
+}
+function showGarage() { openMenuPanel('garagePanel'); }
+function showParks() { openMenuPanel('parksPanel'); }
+function showMultiplayer() { openMenuPanel('multiPanel'); }
+function showSettings() { openMenuPanel('settingsPanel'); }
+function closePanel() {
+  document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+  if (!inRace) document.getElementById('mainMenu').style.display = 'block';
+}
 function selectCar(i) {
   selectedCar = i;
   document.getElementById('selectedCarName').textContent = cars[i].name;
   document.querySelectorAll('.car-list li').forEach((li, idx) => li.classList.toggle('selected', idx === i));
-  createCar();
+  if (scene) createCar();
 }
 function selectPark(i) {
   selectedPark = i;
   document.getElementById('selectedParkName').textContent = parks[i];
   document.querySelectorAll('.park-list li').forEach((li, idx) => li.classList.toggle('selected', idx === i));
-  scene.background = i === 3 ? new THREE.Color(0x000022) : new THREE.Color(0x87ceeb);
+  if (scene) scene.background = i === 3 ? new THREE.Color(0x000022) : new THREE.Color(0x87ceeb);
 }
 async function createRoom() {
   if (!racingSupabase) { alert('Multiplayer is temporarily unavailable. Please try again later.'); return; }
@@ -234,6 +244,10 @@ function setGraphics() {
   if (renderer) renderer.shadowMap.enabled = document.getElementById('graphics').value !== 'low';
 }
 function startRace() {
+  if (!renderer || !scene) {
+    showNotification('3D graphics could not start on this device. Please enable hardware acceleration/WebGL and reload.');
+    return;
+  }
   document.getElementById('mainMenu').style.display = 'none';
   closePanel();
   document.getElementById('hud').style.display = 'block';
@@ -246,7 +260,7 @@ function exitRace() {
   stopMusic();
   document.getElementById('hud').style.display = 'none';
   document.getElementById('mainMenu').style.display = 'block';
-  camera.position.set(0,6,18);
+  if (camera) camera.position.set(0,6,18);
 }
 
 // Always enter at the game menu. Terms and Privacy remain accessible from Settings. 
