@@ -46,7 +46,11 @@ export default function BasketballBoard() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
-  useEffect(() => { post("status").then(setStatus).catch(e => setError(e.message)); }, []);
+  useEffect(() => {
+    post("status").then(setStatus).catch(e => setError(e.message));
+    // Load the NBA fixture list automatically when the owner opens the board.
+    void scan();
+  }, []);
 
   return (
     <section className="card stack" style={{ border: "2px solid var(--teal)", padding: 14 }}>
