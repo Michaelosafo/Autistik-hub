@@ -338,6 +338,7 @@ function selectCar(i) {
 }
 function selectPark(i) {
   selectedPark = i;
+  try { localStorage.setItem('hyper-racing-selected-park', String(i)); } catch (error) {}
   document.getElementById('selectedParkName').textContent = parks[i];
   document.querySelectorAll('.park-list li').forEach((li, idx) => li.classList.toggle('selected', idx === i));
   if (scene) scene.background = i === 3 ? new THREE.Color(0x000022) : new THREE.Color(0x87ceeb);
@@ -388,8 +389,20 @@ function setGraphics() {
   if (renderer) renderer.shadowMap.enabled = document.getElementById('graphics').value !== 'low';
 }
 function startRace() {
-  // This page is the launch menu; the actual scenic 3D race is Hyperfocus GP.
-  window.location.assign('/hyperfocus');
+  // Carry the exact garage selection into the original Hyperfocus GP race.
+  const selected = cars[selectedCar] || cars[0];
+  const trackByPark = ['coastal', 'coastal', 'desert', 'neon'];
+  const track = trackByPark[selectedPark] || 'coastal';
+  const color = '#' + selected.color.toString(16).padStart(6, '0');
+  try {
+    localStorage.setItem('hyper-racing-selected-car', selected.id);
+    localStorage.setItem('hyper-racing-selected-park', String(selectedPark));
+    localStorage.setItem('pumprally-car', selected.id);
+    localStorage.setItem('pumprally-color', color);
+    localStorage.setItem('hf-track', track);
+  } catch (error) {}
+  const params = new URLSearchParams({ launcher: 'hyper-racing', car: selected.id, color, track });
+  window.location.assign('/hyperfocus?' + params.toString());
 }
 function exitRace() {
   inRace = false; velocity=0; keys={};
@@ -404,7 +417,15 @@ function exitRace() {
 // Always enter at the game menu. Terms and Privacy remain accessible from Settings. 
 const initialMenu = document.getElementById('mainMenu');
 if (initialMenu) initialMenu.style.display = 'block';
-try{const saved=localStorage.getItem('hyper-racing-selected-car');const found=cars.findIndex(item=>item.id===saved);if(found>=0)selectedCar=found;}catch(e){}
+try{
+  const saved=localStorage.getItem('hyper-racing-selected-car');
+  const found=cars.findIndex(item=>item.id===saved);
+  if(found>=0)selectedCar=found;
+  const savedPark=Number(localStorage.getItem('hyper-racing-selected-park'));
+  if(Number.isInteger(savedPark)&&savedPark>=0&&savedPark<parks.length)selectedPark=savedPark;
+  document.querySelectorAll('#parkList li').forEach((li,idx)=>li.classList.toggle('selected',idx===selectedPark));
+  document.getElementById('selectedParkName').textContent=parks[selectedPark];
+}catch(e){}
 renderCarChoices();
 // Keep the menu usable even when WebGL is unavailable on a device.
 // Keep the launcher lightweight; Hyperfocus GP owns the active 3D race scene.

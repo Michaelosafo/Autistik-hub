@@ -105,6 +105,15 @@ const PAINTS=['#ffd23f','#ff7a2f','#ff3b5c','#2fd0c9','#7aa9ff','#a27dff','#9be3
 const HELMS=['#f1edff','#ff3b5c','#2fd0c9','#ffd23f','#111111','#a27dff'];
 me.car='street';me.helmet='#f1edff';
 try{const ct=localStorage.getItem('pumprally-car');if(CARS[ct])me.car=ct;if(!CARS[me.car].model)me.car=PICK_KEYS[0];const hc=localStorage.getItem('pumprally-helmet');if(hc&&/^#[0-9a-f]{6}$/i.test(hc))me.helmet=hc;}catch(e){}
+const HYPER_RACING_PARAMS = new URLSearchParams(location.search);
+const HYPER_RACING_LAUNCH = HYPER_RACING_PARAMS.get('launcher') === 'hyper-racing';
+if(HYPER_RACING_LAUNCH){
+  const launchCar=HYPER_RACING_PARAMS.get('car'),launchColor=HYPER_RACING_PARAMS.get('color'),launchTrack=HYPER_RACING_PARAMS.get('track');
+  if(CARS[launchCar])me.car=launchCar;
+  if(launchColor&&/^#[0-9a-f]{6}$/i.test(launchColor))me.color=launchColor;
+  if(['coastal','neon','canyon','desert'].includes(launchTrack)){try{localStorage.setItem('hf-track',launchTrack);}catch(e){}}
+  try{localStorage.setItem('pumprally-car',me.car);localStorage.setItem('pumprally-color',me.color);}catch(e){}
+}
 function saveLook(){try{localStorage.setItem('pumprally-color',me.color);localStorage.setItem('pumprally-car',me.car);localStorage.setItem('pumprally-helmet',me.helmet);}catch(e){}}
 function statOf(){return CARS[me.car]||CARS.street;}
 
@@ -2352,7 +2361,7 @@ function firstRun(next){
     $('#launchOv').hidden=true;
     requestAnimationFrame(()=>{
       try{next();}catch(err){console.error('Hyperfocus launch failed:',err);}
-      if(!pendingRoom&&!(nr&&state==='lobby')&&!(PD.entry&&PD.entry.room&&ONSITE())){
+      if(!HYPER_RACING_LAUNCH&&!pendingRoom&&!(nr&&state==='lobby')&&!(PD.entry&&PD.entry.room&&ONSITE())){
         $('#launchOv').hidden=true;
         $('#homeOv').hidden=false;
         wizHome();
@@ -2376,7 +2385,15 @@ function firstRun(next){
   };
 }
 $('#bLaunch').onclick=()=>{enterImmersive(true);firstRun(launchGame);};
-function launchGame(){if(nr&&state==='lobby'){showLobby();return;}if(PD.entry&&PD.entry.room&&ONSITE()){pdWait();return;}$('#homeOv').hidden=false;
+function launchGame(){
+  if(HYPER_RACING_LAUNCH){
+    $('#launchOv').hidden=true;
+    $('#homeOv').hidden=true;
+    saveLook();
+    hostStart();
+    return;
+  }
+  if(nr&&state==='lobby'){showLobby();return;}if(PD.entry&&PD.entry.room&&ONSITE()){pdWait();return;}$('#homeOv').hidden=false;
   if(pendingRoom){if(pendingHost||(me.nick&&me.nick!=='Racer')){const c=pendingRoom,h=pendingHost;pendingRoom=null;wizHome();joinWhenReady(c,h);}else{state='home';wizFlow='join';wizShow('car');}return;}
   // Open the standalone game hub. A pending invite still routes into its room flow.
   wizHome();}
@@ -2582,4 +2599,11 @@ window.HFGame={
     try{exitImmersive();}catch(e){document.body.classList.remove('immersive','racing');}$('#homeOv').hidden=false;wizHome();
   },
 };
+// A Hyper Racing launch URL bypasses the Hyperfocus hub and starts the live race directly.
+if(HYPER_RACING_LAUNCH){
+  requestAnimationFrame(()=>{
+    enterImmersive(false);
+    firstRun(launchGame);
+  });
+}
 })();
