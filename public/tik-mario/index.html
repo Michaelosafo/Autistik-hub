@@ -5,16 +5,18 @@
 <meta name="theme-color" content="#101b32"><title>Tik Mario · AUTISTIK Play</title>
 <style>
 :root{color-scheme:dark;--ink:#eff7ff;--lime:#b7f36b;--cyan:#65e7ee;--panel:#14233d}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1426;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;touch-action:manipulation}
-body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0%,#213d5a,#0b1426 70%)}
-.shell{width:min(100vw,1180px);padding:12px}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0b1426;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;touch-action:manipulation}
+body{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 0%,#213d5a,#0b1426 70%)}
+.shell{width:min(100vw,1180px);max-height:100dvh;padding:clamp(5px,1.5vh,12px);display:flex;flex-direction:column;justify-content:center;gap:clamp(5px,1vh,10px)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;flex-wrap:wrap}
 .brand{font-weight:1000;letter-spacing:.08em;color:var(--lime);text-shadow:3px 3px #355522;font-size:clamp(18px,3vw,27px)}
 .stats{display:flex;gap:8px;flex-wrap:wrap}.stat{background:#14233d;border:2px solid #385477;border-radius:8px;padding:7px 10px;font-size:12px}
 .frame{position:relative;border:5px solid #7b8ea5;border-radius:13px;background:#a9dcdf;box-shadow:0 16px 55px #0009, inset 0 0 0 4px #1a2c48;overflow:hidden}
-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;touch-action:none}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#071324d9;padding:18px;text-align:center}
-.panel{width:min(460px,96%);padding:24px 20px;background:linear-gradient(145deg,#1b3150,#0e1c31);border:3px solid #85d8df;box-shadow:8px 8px 0 #07111e;border-radius:10px}
+canvas{display:block;width:100%;height:min(56.25vw,calc(100dvh - 250px));max-height:calc(100dvh - 250px);aspect-ratio:16/9;image-rendering:pixelated;touch-action:none}
+.frame{flex:0 1 auto;min-height:0}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#071324d9;padding:clamp(6px,2vw,18px);text-align:center;overflow:auto}
+.panel{width:min(460px,96%);max-height:100%;overflow-y:auto;padding:clamp(12px,3vw,24px) clamp(10px,3vw,20px);background:linear-gradient(145deg,#1b3150,#0e1c31);border:3px solid #85d8df;box-shadow:8px 8px 0 #07111e;border-radius:10px}
+#play{min-height:48px;min-width:min(260px,90%);padding:13px 18px;touch-action:manipulation}
 h1{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:var(--lime);text-shadow:3px 3px #31531c}
 p{line-height:1.5;color:#d5e6f2;font-size:14px}
 button{font:inherit;cursor:pointer;border:2px solid #e2f8b2;border-radius:7px;background:linear-gradient(#baf36c,#7cbf43);color:#15240d;font-weight:1000;padding:12px 18px;box-shadow:0 4px 0 #456c2a}
@@ -25,7 +27,8 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 #456c2a}
 .jump{min-width:105px;height:52px}
 .hint{font-size:11px;color:#a8bfd4;text-align:center}.friend-list{display:grid;gap:6px;text-align:left;margin:12px 0}.friend-list div{padding:7px 9px;background:#0a1729;border:1px solid #385477;border-radius:6px;font-size:12px}.room-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.room-actions button{font-size:12px;padding:10px}.room-input{width:100%;height:44px;margin:8px 0;padding:0 10px;border:2px solid #85d8df;border-radius:7px;background:#091528;color:#fff;font:inherit}
 @media(min-width:850px){.shell{padding:18px}.controls{opacity:.85}.pad button{width:68px;height:52px}}
-@media(max-width:520px){.shell{padding:6px}.frame{border-width:3px}.stat{font-size:10px;padding:5px 7px}.controls{margin-top:7px}.pad button{width:52px;height:48px}.jump{height:48px;min-width:88px}.panel{padding:16px 12px}}
+@media(max-width:520px){.shell{width:100%;padding:5px;gap:5px}.top{gap:5px;margin-bottom:3px}.frame{border-width:3px}.stat{font-size:10px;padding:5px 7px}.controls{flex:0 0 auto;margin-top:4px;gap:5px}.pad{gap:5px}.pad button{width:48px;height:46px}.jump{height:46px;min-width:82px}.hint{font-size:9px;max-width:34vw}.panel{padding:12px 10px}.panel p{font-size:12px;margin:8px 0}.panel h1{font-size:clamp(23px,7vw,34px);margin-bottom:5px}.overlay{padding:5px}}
+@media(max-height:650px){.shell{gap:3px}.brand{font-size:16px}.top{margin-bottom:2px}.controls{margin-top:3px}.panel{padding:9px}.panel p{font-size:11px;margin:6px 0}button{padding:9px 12px}}
 </style></head>
 <body><main class="shell">
 <header class="top"><div class="brand">★ AUTISTIK · TIK MARIO</div><div class="stats"><div class="stat">WORLD <b id="world">1-1</b></div><div class="stat">COINS <b id="coins">00</b></div><div class="stat">SCORE <b id="score">00000</b></div><div class="stat">LIVES <b id="lives">♥♥♥</b></div><button class="stat" id="soundToggle" type="button" aria-label="Toggle game sound">♫ SOUND ON</button></div></header>
@@ -137,7 +140,8 @@ function start(){
  if(!name){$('player').classList.remove('hidden');return;}
  beginAdventure();
 }
-$('play').onclick=()=>{audioReady();start();};
+$('play').addEventListener('click',e=>{e.preventDefault();audioReady();start();});
+$('play').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();audioReady();start();}});
 $('soundToggle').onclick=toggleSound;
 $('accept').onclick=()=>{try{localStorage.setItem('tik-mario-consent','1');localStorage.setItem('tik-mario-consent-at',new Date().toISOString());}catch(e){}$('privacy').classList.add('hidden');$('player').classList.remove('hidden');};
 $('playerForm').addEventListener('submit',e=>{e.preventDefault();const name=$('playerName').value.trim().replace(/\\s+/g,' ').slice(0,16);if(!name){$('nameError').textContent='Please enter a player name.';return;}try{localStorage.setItem('tik-mario-player',name);}catch(e){}if(pendingRoom){joinFriendRoom(pendingRoom,false).catch(err=>setRoomStatus(err.message));return;}beginAdventure();});
