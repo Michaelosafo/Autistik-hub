@@ -22,6 +22,7 @@ function initThree() {
   scene.fog = new THREE.Fog(0x87ceeb, 40, 250);
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
   renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas'), antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -31,8 +32,8 @@ function initThree() {
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
   dirLight.position.set(60, 120, 40);
   dirLight.castShadow = true;
-  dirLight.shadow.mapSize.width = 2048;
-  dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.mapSize.width = 1024;
+  dirLight.shadow.mapSize.height = 1024;
   scene.add(dirLight);
 
   // Better road
@@ -383,7 +384,7 @@ function exitRace() {
   projectiles.splice(0).forEach(p=>scene&&scene.remove(p.mesh));
   document.getElementById('hud').style.display = 'none';
   document.getElementById('mainMenu').style.display = 'block';
-  if (camera) camera.position.set(0,6,18);
+  if (camera) { camera.position.set(0,5.5,-12); camera.lookAt(0,1,9); }
 }
 
 // Always enter at the game menu. Terms and Privacy remain accessible from Settings. 
