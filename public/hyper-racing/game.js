@@ -1,7 +1,7 @@
 const SUPABASE_URL = 'https://ehgkvthcwfullihgfxym.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVoZ2t2dGhjd2Z1bGxpaGdmeHltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjUxNDksImV4cCI6MjEwNzUwMTE0OX0.-ygv4Dz3CRXcPWbgO7FFA_1pzoTWgiIl0SRJpDmgr0I';
 // Supabase is optional for local play: a blocked CDN must never stop the game menu from loading.
-const racingSupabase = window.supabase?.createClient ? window.racingSupabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const racingSupabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 let scene, camera, renderer, car, aiCars = [];
 let selectedCar = 0, selectedPark = 0;
