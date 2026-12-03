@@ -321,8 +321,11 @@ function carSilhouette(color,variant) {
 }
 function renderCarChoices() {
   const list=document.getElementById('carList');if(!list)return;
+  const fallback=(item)=>'<span class="car-preview-fallback">'+carSilhouette(item.color,item.style||'apex')+'</span>';
   list.innerHTML=cars.map((item,i)=>{
-    const preview=item.model?'<img class="car-preview-img" src="/hyperfocus/cars/'+item.model.dir+'/thumb.png" alt="'+item.name+' car" loading="lazy">':'<span class="car-preview-svg">'+carSilhouette(item.color,item.style)+'</span>';
+    const preview=item.model
+      ? fallback(item)+'<img class="car-preview-img" src="/hyperfocus/cars/'+item.model.dir+'/thumb.png" alt="'+item.name+' car" loading="eager">'
+      : '<span class="car-preview-svg">'+carSilhouette(item.color,item.style)+'</span>';
     return '<li data-action="select-car" data-index="'+i+'" class="'+(i===selectedCar?'selected':'')+'" style="--car-color:#'+item.color.toString(16).padStart(6,'0')+'"><span class="car-preview">'+preview+'</span><span class="car-name">'+item.name+'</span>'+(i===selectedCar?'<span class="car-selected">SELECTED</span>':'')+'</li>';
   }).join('');
   document.getElementById('selectedCarName').textContent=cars[selectedCar].name;
@@ -330,9 +333,13 @@ function renderCarChoices() {
   if(hero){
     const selected=cars[selectedCar];
     hero.innerHTML=selected.model
-      ? '<img src="/hyperfocus/cars/'+selected.model.dir+'/thumb.png" alt="'+selected.name+' selected car preview">'
+      ? fallback(selected)+'<img src="/hyperfocus/cars/'+selected.model.dir+'/thumb.png" alt="'+selected.name+' selected car preview">'
       : carSilhouette(selected.color,selected.style);
   }
+  // Keep a visible designed fallback if a model thumbnail is missing or blocked by cache/CDN.
+  [list,hero].filter(Boolean).forEach(root=>root.querySelectorAll('img').forEach(img=>{
+    img.addEventListener('error',()=>{img.remove();},{once:true});
+  }));
 }
 function selectCar(i) {
   if(!Number.isInteger(i)||!cars[i])return;
