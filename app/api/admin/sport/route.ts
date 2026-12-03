@@ -139,10 +139,10 @@ export async function POST(req: Request) {
                     if (alternatives[0]) counterName = String(alternatives[0].name);
                   }
                 } else if (market.key === "totals") {
-                  const totalMatch = modelName.match(/^(Over|Under) (\\d+(?:\\.\\d+)?) goals$/i);
+                  const totalMatch = modelName.match(/^(Over|Under) (\d+(?:\.\d+)?) goals$/i);
                   if (totalMatch) counterName = (totalMatch[1].toLowerCase() === "over" ? "Under " : "Over ") + totalMatch[2] + " goals";
                 } else if (market.key === "asian_handicap") {
-                  const handicapMatch = modelName.match(/^(Home|Away) ([+-]\\d+(?:\\.5)?) handicap/);
+                  const handicapMatch = modelName.match(/^(Home|Away) ([+-]\d+(?:\.5)?) handicap/);
                   if (handicapMatch) {
                     const side = handicapMatch[1] === "Home" ? "Away" : "Home";
                     const line = -Number(handicapMatch[2]);
