@@ -47,16 +47,6 @@ const STEPS: [string, string][] = [
   ["The Fund reaches people", "Therapy, equipment, education and everyday essentials for autistic individuals and their families."],
 ];
 
-// The App's main tools, each opening its own screen.
-const PRODUCTS: { title: string; text: string; href: string; tag: string; icon: IconName; points: string[] }[] = [
-  { title: "Swap", text: "Trade any token at the best available price across leading DEXs.", href: "/swap", tag: "Trade", icon: "swap", points: ["BNB Chain, Base, Ethereum, Arbitrum, Solana", "Cross-chain in one step"] },
-  { title: "Stake", text: "Stake $AUTISTIK and earn BNB from platform fees.", href: "/stake", tag: "Earn", icon: "stake", points: ["Paid in BNB", "Up to 3x for longer locks"] },
-  { title: "Lockers", text: "Lock liquidity or team tokens on-chain, so buyers can trust a project.", href: "/lockers", tag: "Lock", icon: "lock", points: ["Liquidity and team tokens", "Public proof for buyers"] },
-  { title: "Launch Pad", text: "Launch your own token in minutes, with no code.", href: "/launchpad/new", tag: "Launch", icon: "launch", points: ["Liquidity locked or burned", "Live on the board straight away"] },
-  { title: "Token scanner", text: "Holders, whales, developer wallets and safety checks for any token.", href: "/analytics", tag: "Scanner", icon: "scan", points: ["Honeypot and tax checks", "Explained in plain words"] },
-  { title: "Wallet", text: "Your own self-custody wallet: your keys, your coins.", href: "/wallet", tag: "Wallet", icon: "wallet", points: ["Every network in one place", "Limit and stop-loss orders"] },
-];
-
 const COMMUNITY: { title: string; text: string; href: string; icon: IconName }[] = [
   { title: "Groups", text: "Spectrum Lounge for everyday conversation, and Support & Questions for the harder days.", href: "/community", icon: "groups" },
   { title: "Companions", text: "Believer and Purity, two AI companions to talk, plan and create with.", href: "/companions", icon: "chat" },
@@ -106,7 +96,7 @@ export default async function Home() {
             : <Link href="/login?next=/" className="me-pic labelled" aria-label="My Profile: sign in"><span className="me-pic-img"><Avatar className="me-av" alias="Me" url={null} logo /></span><span className="me-pic-l" aria-hidden="true">My Profile</span></Link>}
         </div>
         <nav className="lp-nav" aria-label="Website">
-          <a href="#products">Products</a><a href="#token">Token</a><a href="#community">Community</a><Link href="/fund">Fund</Link><Link href="/autism">About autism</Link>
+          <a href="#quick-tools">Features</a><a href="#token">Token</a><a href="#community">Community</a><Link href="/fund">Fund</Link><Link href="/autism">About autism</Link>
         </nav>
         <LangPicker /><DailyMood />
         <ThemeToggle />
@@ -148,7 +138,7 @@ export default async function Home() {
         <Link href={`/swap?chain=bsc&buy=${TOKEN_ADDRESS}`} className="lp-stat-buy">Buy $AUTISTIK <Arrow /></Link>
       </section>
 
-      <section className="lp-quick" aria-label="Explore AUTISTIK">
+      <section id="quick-tools" className="lp-quick" aria-label="Explore AUTISTIK">
         <div className="lp-quick-head"><span className="lp-eyebrow">ONE HUB · MANY THINGS TO DO</span><h2>Explore what makes AUTISTIK different</h2><p>Post, launch, check, lock, play and connect — all in a few taps.</p></div>
         <div className="lp-quick-grid">
           <Link href="/board" className="lp-quick-card board"><span className="lp-quick-icon"><ToolIcon name="board" /></span><b>TIK Board</b><small>Post updates, share ideas and join the conversation</small><span className="lp-quick-go">Open board <Arrow /></span></Link>
@@ -180,24 +170,6 @@ export default async function Home() {
         <ol data-sq="up" style={{ ["--sd" as string]: "200ms" }} className="lp-steps" aria-label="How it works">
           {STEPS.map(([t, x], i) => <li key={t}><span>{i + 1}</span><div><b>{t}</b><small>{x}</small></div></li>)}
         </ol>
-      </section>
-
-      <section id="products" className="lp-sec">
-        <div className="lp-head">
-          <div><div className="lp-eyebrow"><TypeText text="The App" /></div><h2><TypeText delay={300} text="Everything you need, in one place" /></h2><p><Words delay={900} text="Trade, earn, launch and stay protected from one app. Connect MetaMask, Trust Wallet, Binance Wallet, OKX or any WalletConnect wallet, or create a wallet with just your email." /></p></div>
-          <Link href="/app" className="lp-more">Open the App <Arrow /></Link>
-        </div>
-        <div data-sq="up" style={{ ["--sd" as string]: "300ms" }} className="lp-tools">
-          {PRODUCTS.map((p) => (
-            <Link key={p.href} href={p.href} className="lp-tool">
-              <div className="lp-tool-top"><span className="lp-ico"><ToolIcon name={p.icon} /></span><span className="lp-tag">{p.tag}</span></div>
-              <b>{p.title}</b>
-              <p>{p.text}</p>
-              <ul>{p.points.map((x) => <li key={x}>{x}</li>)}</ul>
-              <span className="lp-open">Open {p.title} <Arrow /></span>
-            </Link>
-          ))}
-        </div>
       </section>
 
       <section id="markets" className="lp-sec">
