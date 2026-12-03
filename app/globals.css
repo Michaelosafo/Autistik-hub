@@ -8238,3 +8238,8 @@ body:has(.mood-page) .tik-hello, body:has(.mood-page) .mood-page { background: t
  .lp-quick-go{font-size:.75rem}
 }
 @media(prefers-reduced-motion:reduce){.lp-quick-card,.lp-stat-buy,.lp-quick-go svg{transition:none}}
+
+
+/* Restore the AUTISTIK community characters in the homepage hero. */
+.lp-hero-art{display:block;width:100%;height:auto;max-height:440px;object-fit:contain;border-radius:24px;overflow:visible;box-shadow:none;background:transparent}
+@media(max-width:900px){.lp-hero-art{width:min(100%,520px);max-height:260px;margin:0 auto 6px}}
