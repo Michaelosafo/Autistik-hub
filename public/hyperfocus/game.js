@@ -2385,6 +2385,9 @@ function firstRun(next){
   };
 }
 $('#bLaunch').onclick=()=>{enterImmersive(true);firstRun(launchGame);};
+// The blue Hyper Racing launcher passes this flag after the player presses Start Race.
+// Open the actual race flow immediately instead of leaving them on the second PLAY NOW screen.
+if(HYPER_RACING_LAUNCH){requestAnimationFrame(()=>$('#bLaunch')?.click());}
 function requireRacingName(next){
   if(me.nick&&me.nick!=='Racer'){next();return;}
   const root=document.getElementById('hfFull')||document.body;
