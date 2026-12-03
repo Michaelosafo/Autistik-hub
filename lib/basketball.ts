@@ -3,39 +3,54 @@
  * Fixtures + recent results/statistics: API-Basketball (API-Sports).
  * Prices: HoopsAPI NBA feed. Up to five bookmaker feeds are compared per fixture.
  */
-const API_BASE = "https://v1.basketball.api-sports.io";
+const API_NINJAS_BASE = "https://api.api-ninjas.com/v1";
 const ODDS_BASE = "https://api.the-odds-api.com/v4";
 const cache = new Map<string, { until: number; value: any }>();
 const ttl = 15 * 60_000;
-const seasonFor = (date = new Date()) => {
-  const year = date.getUTCFullYear();
-  return date.getUTCMonth() >= 8 ? year + "-" + (year + 1) : (year - 1) + "-" + year;
-};
+const seasonFor = (date = new Date()) => date.getUTCMonth() >= 8 ? date.getUTCFullYear() : date.getUTCFullYear() - 1;
 const clean = (s: string) => String(s || "").toLowerCase().normalize("NFKD")
-  .replace(/[\u0300-\u036f]/g, "").replace(/\b(basketball|club|team)\b/g, " ")
-  .replace(/\blos angeles\b/g, "la").replace(/\bnew york\b/g, "new york").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  .replace(/[\\u0300-\\u036f]/g, "").replace(/\\b(basketball|club|team)\\b/g, " ")
+  .replace(/\\blos angeles\\b/g, "la").replace(/\\bnew york\\b/g, "new york").replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
 
 async function basketballApi(path: string) {
-  const key = process.env.API_BASKETBALL_KEY || process.env.APIFOOTBALL_KEY;
-  if (!key) throw new Error("Add API_BASKETBALL_KEY to Vercel Production (API-Basketball / API-Sports).");
-  const hit = cache.get("basketball:" + path);
+  const key = process.env.API_NINJAS_KEY;
+  if (!key) throw new Error("Add API_NINJAS_KEY to Vercel Production for API Ninjas NBA fixtures and statistics.");
+  const hit = cache.get("ninjas:" + path);
   if (hit && hit.until > Date.now()) return hit.value;
-  const response = await fetch(API_BASE + path, {
-    headers: { "x-apisports-key": key, Accept: "application/json" },
+  const response = await fetch(API_NINJAS_BASE + path, {
+    headers: { "X-Api-Key": key, Accept: "application/json" },
     cache: "no-store",
     signal: AbortSignal.timeout(12_000)
   });
   const data: any = await response.json().catch(() => ({}));
-  const apiErrors = data?.errors;
-  const hasApiErrors = Array.isArray(apiErrors) ? apiErrors.length > 0
-    : apiErrors && typeof apiErrors === "object" ? Object.keys(apiErrors).length > 0
-    : typeof apiErrors === "string" ? apiErrors.trim().length > 0 : false;
-  if (!response.ok || hasApiErrors) {
-    const detail = hasApiErrors ? JSON.stringify(apiErrors) : data?.message || response.statusText;
-    throw new Error("API-Basketball (" + response.status + "): " + String(detail).slice(0, 220));
+  if (!response.ok || !Array.isArray(data)) {
+    const detail = data?.error || data?.message || response.statusText;
+    throw new Error("API Ninjas NBA (" + response.status + "): " + String(detail).slice(0, 220));
   }
-  cache.set("basketball:" + path, { until: Date.now() + ttl, value: data });
+  cache.set("ninjas:" + path, { until: Date.now() + ttl, value: data });
   return data;
+}
+function easternDate(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const get = (type: string) => parts.find(part => part.type === type)?.value || "";
+  return get("year") + "-" + get("month") + "-" + get("day");
+}
+function apiNinjasFixture(game: any) {
+  const home = game?.home_team || {}, away = game?.away_team || {};
+  const kickoff = String(game?.start_time || "");
+  return {
+    id: String(game?.game_id || ""),
+    teams: {
+      home: { id: String(home.abbreviation || home.team_id || home.name || ""), name: String(home.name || "") },
+      away: { id: String(away.abbreviation || away.team_id || away.name || ""), name: String(away.name || "") }
+    },
+    date: { start: kickoff },
+    status: { short: String(game?.status || "").toLowerCase() === "scheduled" ? "NS" : String(game?.status || "").toUpperCase() },
+    scores: {
+      home: { total: Number(game?.home_score) },
+      away: { total: Number(game?.away_score) }
+    }
+  };
 }
 async function oddsApi() {
   const key = process.env.HOOPS_API_KEY;
@@ -108,15 +123,22 @@ function gamePoints(game: any, teamId: number) {
   if (awayId === teamId) return { scored: away, allowed: home };
   return null;
 }
-async function recentTeamGames(teamId: number, season: string) {
-  const data = await basketballApi("/games?team=" + teamId + "&season=" + encodeURIComponent(season) + "&last=5");
-  return (Array.isArray(data?.response) ? data.response : [])
-    .filter((g: any) => ["FT", "AOT"].includes(String(g?.status?.short || "").toUpperCase()))
-    .map((g: any) => gamePoints(g, teamId)).filter(Boolean).slice(0, 5) as {scored:number;allowed:number}[];
+async function recentTeamGames(teamId: string, season: number) {
+  const data = await basketballApi("/basketballgames?league=nba&team=" + encodeURIComponent(teamId) + "&season=" + season + "&status=final");
+  return data.filter((g: any) => String(g?.status || "").toLowerCase() === "final")
+    .map((g: any) => {
+      const homeId = String(g?.home_team?.abbreviation || g?.home_team?.team_id || "");
+      const awayId = String(g?.away_team?.abbreviation || g?.away_team?.team_id || "");
+      const home = Number(g?.home_score), away = Number(g?.away_score);
+      if (!Number.isFinite(home) || !Number.isFinite(away)) return null;
+      if (homeId.toLowerCase() === String(teamId).toLowerCase()) return { scored: home, allowed: away, date: String(g?.start_time || "") };
+      if (awayId.toLowerCase() === String(teamId).toLowerCase()) return { scored: away, allowed: home, date: String(g?.start_time || "") };
+      return null;
+    }).filter(Boolean).sort((a: any,b: any)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,5) as {scored:number;allowed:number;date:string}[];
 }
 function average(values: number[]) { return values.length ? values.reduce((a,b)=>a+b,0)/values.length : 0; }
-async function modelFixture(fixture: any, season: string) {
-  const homeId = Number(fixture?.teams?.home?.id), awayId = Number(fixture?.teams?.away?.id);
+async function modelFixture(fixture: any, season: number) {
+  const homeId = String(fixture?.teams?.home?.id || ""), awayId = String(fixture?.teams?.away?.id || "");
   if (!homeId || !awayId) throw new Error("Fixture is missing team IDs.");
   const [homeGames, awayGames] = await Promise.all([recentTeamGames(homeId, season), recentTeamGames(awayId, season)]);
   if (homeGames.length < 3 || awayGames.length < 3) throw new Error("Not enough recent completed games to rate both teams (need at least 3 each).");
@@ -143,10 +165,10 @@ function impliedProbability(price: number) { return 100 / price; }
 
 export async function getBasketballStatus() {
   return {
-    basketballKeyConfigured: !!(process.env.API_BASKETBALL_KEY || process.env.APIFOOTBALL_KEY),
+    basketballKeyConfigured: !!process.env.API_NINJAS_KEY,
     oddsKeyConfigured: !!process.env.HOOPS_API_KEY,
-    fixtureProvider: "API-Basketball (API-Sports)",
-    statisticsProvider: "API-Basketball recent game results",
+    fixtureProvider: "API Ninjas · NBA",
+    statisticsProvider: "API Ninjas · recent completed NBA games",
     oddsProvider: "HoopsAPI · NBA",
     sportKey: "basketball_nba"
   };
@@ -155,22 +177,32 @@ export async function getBasketballStatus() {
 export async function scanBasketball() {
   const season = seasonFor();
   const now = new Date();
-  const windowEnd = now.getTime() + 7 * 24 * 60 * 60_000;
   const fixtures: any[] = [];
   const errors: string[] = [];
-  // One season-level request is cheaper and more reliable than seven date calls.
-  // Filter the returned NBA season schedule locally to the next seven days.
+  // API Ninjas uses US Eastern calendar dates for NBA games. Query the next seven
+  // dates separately so the free current-season schedule does not depend on old seasons.
   try {
-    const data = await basketballApi("/games?league=12&season=" + encodeURIComponent(season) + "&timezone=Africa%2FAccra");
-    for (const game of Array.isArray(data?.response) ? data.response : []) {
-      const status = String(game?.status?.short || "").toUpperCase();
-      const kickoff = Date.parse(String(game?.date?.start || game?.date || ""));
-      if (!Number.isFinite(kickoff) || kickoff <= now.getTime() || kickoff > windowEnd) continue;
-      if (!["NS", "TBD", ""].includes(status)) continue;
-      if (!game?.teams?.home?.name || !game?.teams?.away?.name) continue;
-      fixtures.push(game);
+    const dateRequests: string[] = [];
+    for (let offset = 0; offset < 7; offset++) {
+      const date = new Date(now.getTime() + offset * 24 * 60 * 60_000);
+      const dateKey = easternDate(date);
+      if (!dateRequests.includes(dateKey)) dateRequests.push(dateKey);
     }
-    fixtures.sort((a, b) => Date.parse(String(a.date?.start || a.date)) - Date.parse(String(b.date?.start || b.date)));
+    const daily = await Promise.all(dateRequests.map(date =>
+      basketballApi("/basketballgames?league=nba&date=" + date)
+    ));
+    for (const games of daily) {
+      for (const game of games) {
+        if (String(game?.status || "").toLowerCase() !== "scheduled") continue;
+        if (!game?.home_team?.name || !game?.away_team?.name) continue;
+        const fixture = apiNinjasFixture(game);
+        const kickoff = Date.parse(fixture.date.start);
+        if (Number.isFinite(kickoff) && kickoff > now.getTime()) fixtures.push(fixture);
+      }
+    }
+    const unique = new Map<string, any>();
+    for (const fixture of fixtures) unique.set(fixture.id || [fixture.teams.home.id,fixture.teams.away.id,fixture.date.start].join("|"), fixture);
+    fixtures.splice(0, fixtures.length, ...[...unique.values()].sort((a,b)=>Date.parse(a.date.start)-Date.parse(b.date.start)));
   } catch (error) {
     errors.push("Fixtures: " + (error instanceof Error ? error.message : String(error)));
   }
@@ -271,6 +303,6 @@ export async function scanBasketball() {
       ...diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "Above 40% pick found" : "No pick reached 40% disagreement") }))
     ].sort((a: any, b: any) => Date.parse(a.date) - Date.parse(b.date)),
     fixturesFound: fixtures.length, oddsEvents: events.length,
-    season, errors, providers: { fixtures: "API-Basketball (API-Sports)", statistics: "Recent 5 completed games · points for/against", odds: "HoopsAPI · up to five bookmakers" }
+    season, errors, providers: { fixtures: "API Ninjas · NBA", statistics: "API Ninjas · recent 5 completed games · points for/against", odds: "HoopsAPI · up to five bookmakers" }
   };
 }
