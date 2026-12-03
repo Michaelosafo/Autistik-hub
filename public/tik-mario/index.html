@@ -23,27 +23,28 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 #456c2a}
 .controls{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}
 .pad{display:flex;gap:8px}.pad button{width:58px;height:52px;padding:0;font-size:22px;touch-action:none}
 .jump{min-width:105px;height:52px}
-.hint{font-size:11px;color:#a8bfd4;text-align:center}
+.hint{font-size:11px;color:#a8bfd4;text-align:center}.friend-list{display:grid;gap:6px;text-align:left;margin:12px 0}.friend-list div{padding:7px 9px;background:#0a1729;border:1px solid #385477;border-radius:6px;font-size:12px}.room-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.room-actions button{font-size:12px;padding:10px}.room-input{width:100%;height:44px;margin:8px 0;padding:0 10px;border:2px solid #85d8df;border-radius:7px;background:#091528;color:#fff;font:inherit}
 @media(min-width:850px){.shell{padding:18px}.controls{opacity:.85}.pad button{width:68px;height:52px}}
 @media(max-width:520px){.shell{padding:6px}.frame{border-width:3px}.stat{font-size:10px;padding:5px 7px}.controls{margin-top:7px}.pad button{width:52px;height:48px}.jump{height:48px;min-width:88px}.panel{padding:16px 12px}}
 </style></head>
 <body><main class="shell">
 <header class="top"><div class="brand">★ AUTISTIK · TIK MARIO</div><div class="stats"><div class="stat">WORLD <b id="world">1-1</b></div><div class="stat">COINS <b id="coins">00</b></div><div class="stat">SCORE <b id="score">00000</b></div><div class="stat">LIVES <b id="lives">♥♥♥</b></div></div></header>
 <div class="frame"><canvas id="game" width="960" height="540" aria-label="Tik Mario platform game"></canvas>
-<div class="overlay" id="start"><div class="panel"><h1>TIK MARIO</h1><p>Run, jump and collect the glow coins with the AUTISTIK mascot. Explore colourful pixel worlds, dodge the grumbles and reach the portal!</p><p class="small">← → / A D to move · SPACE / ↑ to jump</p><button id="play">START ADVENTURE</button></div></div>
-<div class="overlay hidden" id="privacy"><div class="panel"><h1>WELCOME, PLAYER!</h1><p>Before you play, please read and accept the <a href="/privacy" target="_blank" rel="noopener" style="color:#b7f36b">Privacy Policy</a> and <a href="/terms" target="_blank" rel="noopener" style="color:#b7f36b">Terms of Use</a>. Your player name and game progress are saved on this device.</p><button id="accept">I AGREE &amp; CONTINUE</button></div></div>
+<div class="overlay" id="start"><div class="panel"><h1>TIK MARIO</h1><p>Run, jump and collect the glow coins with the AUTISTIK mascot. Explore colourful pixel worlds, dodge the grumbles and reach the portal!</p><p class="small">← → / A D to move · SPACE / ↑ to jump</p><button id="play">START ADVENTURE</button><p><button id="friendsOpen" type="button">PLAY WITH FRIENDS</button></p></div></div>
+<div class="overlay hidden" id="friends"><div class="panel"><h1>PLAY TOGETHER</h1><p>Create a room for up to four players, or join a friend with their room code.</p><div class="room-actions"><button id="createRoom">CREATE ROOM</button></div><input class="room-input" id="roomCode" maxlength="32" placeholder="Enter your friend’s room code" aria-label="Room code"><div class="room-actions"><button id="joinRoom">JOIN ROOM</button><button id="friendsBack" type="button">BACK</button></div><div class="friend-list" id="friendList"></div><p class="small" id="roomStatus" aria-live="polite">Online multiplayer · up to 4 players</p><div class="room-actions"><button id="roomStart" class="hidden">START TOGETHER</button><button id="copyInvite" class="hidden">COPY INVITE LINK</button></div></div></div><div class="overlay hidden" id="privacy"><div class="panel"><h1>WELCOME, PLAYER!</h1><p>Before you play, please read and accept the <a href="/privacy" target="_blank" rel="noopener" style="color:#b7f36b">Privacy Policy</a> and <a href="/terms" target="_blank" rel="noopener" style="color:#b7f36b">Terms of Use</a>. Your player name and game progress are saved on this device.</p><button id="accept">I AGREE &amp; CONTINUE</button></div></div>
 <div class="overlay hidden" id="player"><form class="panel" id="playerForm"><h1>CHOOSE YOUR NAME</h1><p>Your friends will know you by this name in AUTISTIK games.</p><input id="playerName" maxlength="16" autocomplete="nickname" required placeholder="Your player name" style="width:100%;height:48px;padding:0 12px;border-radius:7px;border:2px solid #85d8df;background:#091528;color:white;font:inherit"><p id="nameError" class="small" aria-live="polite"></p><button type="submit">LET'S PLAY!</button></form></div>
 <div class="overlay hidden" id="pause"><div class="panel"><h1>PAUSED</h1><p>Take a breather, hero.</p><button id="resume">CONTINUE</button></div></div>
 <div class="overlay hidden" id="finish"><div class="panel"><h1 id="finishTitle">WORLD CLEAR!</h1><p id="finishText">Great run!</p><button id="next">NEXT WORLD</button></div></div>
 </div>
 <div class="controls"><div class="pad"><button data-key="left" aria-label="Move left">◀</button><button data-key="right" aria-label="Move right">▶</button></div><div class="hint">TIP: Jump on grumbles to bounce them away</div><div class="pad"><button class="jump" data-key="jump">JUMP ▲</button></div></div>
 </main>
-<script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="/hyperfocus/net.js"></script><script>
 (()=>{
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),W=960,H=540;
 ctx.imageSmoothingEnabled=false;
 const $=id=>document.getElementById(id);
 const keys={left:false,right:false,jump:false};let state='menu',last=0,camera=0,score=0,coins=0,lives=3,world=0,mascot=new Image(),mascotReady=false;
+let net=null,room=null,roomCode='',roomHost=false,remotes=[],lastNet=0,pendingRoom='';try{pendingRoom=new URLSearchParams(location.search).get('room')||'';}catch(e){}
 mascot.src='/token-art/autistik-dog.webp';mascot.onload=()=>mascotReady=true;
 const levels=[
  {name:'Green Hills',sky:'#8ed6d3',far:'#6bb5a1',ground:'#3f8a52',length:3900,platforms:[[440,390,140],[760,340,150],[1120,390,150],[1500,320,150],[1910,380,180],[2310,330,150],[2740,380,160],[3180,320,180]],coins:[[280,410],[490,345],[540,345],[810,295],[1180,345],[1550,275],[1600,275],[1970,335],[2380,285],[2800,335],[3230,275],[3300,275]],enemies:[650,1350,2100,2950]},
@@ -80,6 +81,7 @@ function draw(){
  // enemies
  enemies.forEach(e=>{if(!e.alive)return;rect(e.x-14,e.y+4,30,24,'#754a82');rect(e.x-10,e.y,22,22,'#bd83c5');rect(e.x-7,e.y+8,5,6,'#111827');rect(e.x+5,e.y+8,5,6,'#111827');rect(e.x-12,e.y+24,10,6,'#392b4a');rect(e.x+4,e.y+24,10,6,'#392b4a');});
  if(p.inv<=0||Math.floor(performance.now()/90)%2===0)drawMascot(p.x,p.y,p.w,p.h);
+ remotes.slice(0,3).forEach(r=>{if(!r||r.st!=='play'||Number(r.world)!==world)return;const rx=Number(r.x)||0,ry=Number(r.y)||390;ctx.globalAlpha=.82;drawMascot(rx,ry,42,48);ctx.globalAlpha=1;ctx.fillStyle='#10223a';ctx.fillRect(rx-camera-5,ry-20,Math.max(42,String(r.n||'Friend').length*7+10),15);ctx.fillStyle='#fff';ctx.font='bold 10px monospace';ctx.fillText(String(r.n||'Friend').slice(0,12),rx-camera,ry-9);});
  particles.forEach(q=>{ctx.fillStyle=q.color;ctx.fillRect(q.x-camera,q.y,5,5);});
  // subtle scanlines for handheld-era feel
  ctx.fillStyle='#0c1b2b12';for(let y=0;y<H;y+=4)ctx.fillRect(0,y,W,1);
@@ -95,16 +97,28 @@ function update(dt){
  platforms.forEach(o=>{if(p.x+p.w>o.x&&p.x<o.x+o.w&&oldY+p.h<=o.y+5&&p.y+p.h>=o.y&&p.vy>=0){p.y=o.y-p.h;p.vy=0;p.on=true;}});
  if(p.y>H+80){hurt();}
  pickups.forEach(c=>{if(!c.got&&Math.abs((p.x+p.w/2)-c.x)<25&&Math.abs((p.y+p.h/2)-c.y)<30){c.got=true;coins++;score+=100;updateHud();}});
+ syncSharedWorld();
  enemies.forEach(e=>{if(!e.alive)return;e.x+=e.vx*dt*65;if(Math.abs(e.x-e.home)>65)e.vx*=-1;
  const box={x:e.x-14,y:e.y,w:30,h:30};if(hit(p,box)){if(p.vy>100&&oldY+p.h<=e.y+8){e.alive=false;p.vy=-390;score+=250;updateHud();}else if(p.inv<=0)hurt();}});
  if(p.inv>0)p.inv-=dt;
  camera=Math.max(0,Math.min(goal-W+180,p.x-W*.34));
+ publishPlayer();
  if(p.x>goal-30){state='finish';$('finishTitle').textContent=world===2?'YOU DID IT!':'WORLD CLEAR!';$('finishText').textContent='Coins: '+coins+' · Score: '+score;$('next').textContent=world===2?'PLAY AGAIN':'NEXT WORLD';$('finish').classList.remove('hidden');}
  particles=particles.filter(q=>q.life>0);particles.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=500*dt;q.life-=dt;});
 }
 function hurt(){if(p.inv>0)return;lives--;updateHud();if(lives<=0){state='over';$('finishTitle').textContent='TRY AGAIN, HERO';$('finishText').textContent='You collected '+coins+' coins. Your score: '+score;$('next').textContent='RESTART';$('finish').classList.remove('hidden');return;}p.x=Math.max(30,p.x-150);p.y=300;p.vy=-200;p.inv=1.6;}
 function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop);}
-function beginAdventure(){score=0;coins=0;lives=3;setup();state='play';$('start').classList.add('hidden');$('privacy').classList.add('hidden');$('player').classList.add('hidden');$('pause').classList.add('hidden');$('finish').classList.add('hidden');}
+function beginAdventure(){score=0;coins=0;lives=3;setup();state='play';$('start').classList.add('hidden');$('friends').classList.add('hidden');$('privacy').classList.add('hidden');$('player').classList.add('hidden');$('pause').classList.add('hidden');$('finish').classList.add('hidden');if(room)sendPresence({st:'play',world,x:p.x,y:p.y,score,coins,lives,got:'',n:playerName()});}
+function playerName(){try{return localStorage.getItem('tik-mario-player')||'Player';}catch(e){return 'Player';}}
+function setRoomStatus(t){$('roomStatus').textContent=t;}
+function roomPeers(){return room?room.peers().filter(v=>v.presence&&v.presence.n):[];}
+function renderFriends(){const ps=roomPeers();$('friendList').innerHTML=ps.slice(0,4).map(v=>'<div>● '+String(v.presence.n).replace(/[&<>\"']/g,'')+(v.sameTab?' · YOU':v.presence.st==='play'?' · PLAYING':' · READY')+'</div>').join('')||'<div>Waiting for players to join…</div>';if(roomHost)$('roomStart').classList.remove('hidden');else $('roomStart').classList.add('hidden');if(room)$('copyInvite').classList.remove('hidden');}
+async function ensureNet(){if(!net&&window.RallyNet)net=await window.RallyNet();if(!net)throw new Error('Online multiplayer is unavailable. Check your connection and try again.');return net;}
+async function joinFriendRoom(code,host){const c=String(code||'').trim().toLowerCase().replace(/\s+/g,'-');if(!/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(c))throw new Error('Enter a valid room code (3–32 characters).');if(room){await room.leave();room=null;}await ensureNet();room=await net.join('tik-mario:'+c);roomCode=c;roomHost=!!host;if(roomPeers().length>4){await room.leave();room=null;throw new Error('This room already has four players.');}room.onPeers(({peers})=>{remotes=peers.filter(v=>!v.sameTab&&v.presence).map(v=>v.presence).slice(0,3);renderFriends();const h=peers.find(v=>v.presence&&v.presence.host===1);if(!roomHost&&h&&h.presence.st==='play'&&state!=='play')beginAdventure();if(!roomHost&&h&&h.presence.st==='play'&&state==='play'&&Number(h.presence.world)!==world){world=Math.max(0,Math.min(2,+h.presence.world||0));setup();}});sendPresence({n:playerName(),host:roomHost?1:0,st:'lobby',world,score,coins,lives});$('friends').classList.remove('hidden');$('start').classList.add('hidden');setRoomStatus('Room '+c+' · '+(roomHost?'You are hosting':'Connected to your friend'));renderFriends();try{const u=new URL(location.href);u.searchParams.set('room',c);history.replaceState(null,'',u.toString());}catch(e){}}
+function sendPresence(patch){if(room)room.presence(patch).catch(()=>{});}
+function publishPlayer(){if(!room||state!=='play'||performance.now()-lastNet<100)return;lastNet=performance.now();sendPresence({n:playerName(),st:'play',world,x:Math.round(p.x),y:Math.round(p.y),face:p.face,score,coins,lives,got:pickups.map(c=>c.got?'1':'0').join(''),host:roomHost?1:0});}
+function syncSharedWorld(){if(!room)return;remotes.forEach(r=>{if(+r.world!==world||typeof r.got!=='string')return;for(let i=0;i<Math.min(pickups.length,r.got.length);i++)if(r.got[i]==='1')pickups[i].got=true;});}
+$('friendsOpen').onclick=()=>{$('start').classList.add('hidden');$('friends').classList.remove('hidden');setRoomStatus('Create a room or join with a code.');};$('friendsBack').onclick=()=>{$('friends').classList.add('hidden');$('start').classList.remove('hidden');};$('createRoom').onclick=async()=>{try{const code='tik-'+Math.random().toString(36).slice(2,6)+'-'+(1000+Math.floor(Math.random()*9000));await joinFriendRoom(code,true);}catch(e){setRoomStatus(e.message||'Could not create room.');}};$('joinRoom').onclick=async()=>{try{await joinFriendRoom($('roomCode').value,false);}catch(e){setRoomStatus(e.message||'Could not join room.');}};$('roomStart').onclick=()=>{if(!roomHost)return;beginAdventure();sendPresence({st:'play',host:1,world,x:p.x,y:p.y,score,coins,lives});};$('copyInvite').onclick=async()=>{const u=new URL(location.href);u.searchParams.set('room',roomCode);try{await navigator.clipboard.writeText(u.toString());setRoomStatus('Invite link copied — send it to up to three friends.');}catch(e){$('roomCode').value=roomCode;setRoomStatus('Share this room code: '+roomCode);}};if(pendingRoom){$('roomCode').value=pendingRoom;$('friendsOpen').click();setRoomStatus('Join your friend’s room, then start playing together.');}
 function start(){
  let consent=false,name='';
  try{consent=localStorage.getItem('tik-mario-consent')==='1';name=localStorage.getItem('tik-mario-player')||'';}catch(e){}
@@ -115,7 +129,7 @@ function start(){
 }
 $('play').onclick=start;
 $('accept').onclick=()=>{try{localStorage.setItem('tik-mario-consent','1');localStorage.setItem('tik-mario-consent-at',new Date().toISOString());}catch(e){}$('privacy').classList.add('hidden');$('player').classList.remove('hidden');};
-$('playerForm').addEventListener('submit',e=>{e.preventDefault();const name=$('playerName').value.trim().replace(/\\s+/g,' ').slice(0,16);if(!name){$('nameError').textContent='Please enter a player name.';return;}try{localStorage.setItem('tik-mario-player',name);}catch(e){}beginAdventure();});
+$('playerForm').addEventListener('submit',e=>{e.preventDefault();const name=$('playerName').value.trim().replace(/\\s+/g,' ').slice(0,16);if(!name){$('nameError').textContent='Please enter a player name.';return;}try{localStorage.setItem('tik-mario-player',name);}catch(e){}if(pendingRoom){joinFriendRoom(pendingRoom,false).catch(err=>setRoomStatus(err.message));return;}beginAdventure();});
 $('resume').onclick=()=>{state='play';$('pause').classList.add('hidden');};
 $('next').onclick=()=>{if(state==='finish'&&world<2){world++;}else world=0;start();};
 document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp',' ','a','d','A','D','w','W'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')keys.left=true;if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')keys.right=true;if(e.key===' '||e.key==='ArrowUp'||e.key.toLowerCase()==='w')keys.jump=true;if(e.key==='Escape'&&state==='play'){state='pause';$('pause').classList.remove('hidden');}});
