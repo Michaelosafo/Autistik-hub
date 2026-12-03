@@ -2399,7 +2399,7 @@ function requireRacingName(next){
   field.focus();
   card.addEventListener('submit',event=>{
     event.preventDefault();
-    const name=field.value.trim().replace(/\\s+/g,' ').slice(0,16);
+    const name=field.value.trim().replace(/\s+/g,' ').slice(0,16);
     if(!name){error.textContent='Enter a name to continue.';field.focus();return;}
     me.nick=name;
     try{localStorage.setItem('pumprally-nick',name);}catch(e){}
