@@ -368,20 +368,6 @@ function runHyperRacingAction(control, event) {
     if (note) { note.textContent = 'Could not open ' + action + ': ' + error.message; note.style.display = 'block'; }
   }
 }
-function bindHyperRacingControls() {
-  document.querySelectorAll('[data-action]').forEach(function(control) {
-    if (control.dataset.boundHyperRacing === '1') return;
-    control.dataset.boundHyperRacing = '1';
-    control.addEventListener('pointerup', function(event) { runHyperRacingAction(control, event); }, { passive: false });
-    control.addEventListener('touchend', function(event) { runHyperRacingAction(control, event); }, { passive: false });
-    control.addEventListener('click', function(event) { runHyperRacingAction(control, event); }, false);
-  });
-}
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bindHyperRacingControls, { once: true });
-} else {
-  bindHyperRacingControls();
-}
 document.addEventListener('click', function(event) {
   const control = event.target && event.target.closest ? event.target.closest('[data-action]') : null;
   if (control) runHyperRacingAction(control, event);
