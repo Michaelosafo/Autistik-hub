@@ -21,7 +21,7 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
 .menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: rgba(10,10,30,0.92); padding: 40px; border-radius: 20px; border: 2px solid #00ffff; min-width: 320px; }
 .menu h1 { font-size: 2.4em; background: linear-gradient(45deg, #00ffff, #ff00ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 25px; }
 .menu-btn { display: block; width: 100%; margin: 10px 0; }
-.panel { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.85); padding: 20px; border-radius: 12px; max-width: 320px; max-height: 80vh; overflow-y: auto; display: none; border: 1px solid #00ffff; }
+.panel { position: fixed; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: min(92vw, 520px); background: rgba(0,0,0,0.96); padding: 22px; border-radius: 16px; max-width: 520px; max-height: 82vh; overflow-y: auto; display: none; border: 2px solid #00ffff; box-shadow: 0 0 32px rgba(0,255,255,0.28); z-index: 1001; }
 .panel h3 { color: #00ffff; margin-bottom: 15px; }
 .car-list, .park-list { list-style: none; }
 .car-list li, .park-list li { padding: 10px; margin: 5px 0; background: #222; border-radius: 6px; cursor: pointer; transition: 0.2s; }
@@ -31,6 +31,7 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0a; colo
 .hud { position: absolute; top: 10px; left: 10px; font-size: 1.2em; text-shadow: 0 0 5px #000; display: none; }
 #speed { font-size: 2.2em; color: #00ffff; }
 .settings label { display: block; margin: 12px 0; }
+@media (max-width: 600px) { .panel { width: calc(100vw - 32px); padding: 18px; max-height: 78vh; } .panel .btn { min-height: 46px; } }
 </style>
 </head>
 <body>
