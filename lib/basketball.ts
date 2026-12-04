@@ -237,6 +237,8 @@ export async function scanBasketball() {
       const candidates: any[] = [];
       for (const book of books) {
         for (const market of book.markets || []) {
+          // Basketball board is moneyline/straight-win only; suppress totals and spreads.
+          if (market.key !== "h2h") continue;
           const outcomes = (market.outcomes || []).filter((o: any)=>Number.isFinite(Number(o.price)) && Number(o.price)>1);
           if (outcomes.length < 2) continue;
           const overround = outcomes.reduce((sum: number,o: any)=>sum+100/Number(o.price),0);
@@ -302,13 +304,13 @@ export async function scanBasketball() {
       }
       candidates.sort((a,b)=>b.disagreement-a.disagreement);
       const best = candidates[0];
-      if (best && best.disagreement > 40 && !used.has(String(fixture.id))) {
+      if (best && best.disagreement > 50 && !used.has(String(fixture.id))) {
         used.add(String(fixture.id));
         rows.push({ ...best, id: String(fixture.id) });
       }
       diagnostic.stats = "Recent 5-game points scored/allowed model";
       diagnostic.bestDisagreement = best?.disagreement ?? null;
-      diagnostic.qualifies = !!best && best.disagreement > 40;
+      diagnostic.qualifies = !!best && best.disagreement > 50;
       diagnostics.push(diagnostic);
     } catch (error) {
       diagnostic.statsError = error instanceof Error ? error.message : String(error);
@@ -323,7 +325,7 @@ export async function scanBasketball() {
         date: String(fixture.date?.start || fixture.date || ""),
         oddsMatched: false, bookmakers: [], reason: oddsFailure || "Fixture loaded; odds matching not yet completed"
       })),
-      ...diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "Above 40% pick found" : "No pick reached 40% disagreement") }))
+      ...diagnostics.map((item: any) => ({ fixture: item.fixture, date: item.date, oddsMatched: item.oddsMatched, bookmakers: item.bookmakers, reason: item.statsError || item.oddsError || (item.qualifies ? "Above 50% pick found" : "No pick exceeded 50% disagreement") }))
     ].sort((a: any, b: any) => Date.parse(a.date) - Date.parse(b.date)),
     fixturesFound: fixtures.length, oddsEvents: events.length,
     season, errors, providers: { fixtures: "API Ninjas · NBA", statistics: "API Ninjas · recent 5 completed games · points for/against", odds: "HoopsAPI · up to five bookmakers" }
