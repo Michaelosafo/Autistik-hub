@@ -116,6 +116,7 @@ export async function POST(req: Request) {
                     }
                   }
                 }
+                if (market.key === "h2h" && modelName === "Draw (X)") continue;
                 let modelPick = modelMarkets.find((x: any) => norm(String(x.name)) === norm(modelName));
                 if (market.key === "double_chance" && !modelPick) {
                   const parts = norm(label).replace(/\\s+or\\s+/g, "/").replace(/\\s+/g, "").split("/");
@@ -195,7 +196,7 @@ export async function POST(req: Request) {
             const old = bestBySelection.get(k);
             if (!old || row.odds > old.odds) bestBySelection.set(k,row);
           }
-          const fixtureRows = [...bestBySelection.values()].map((row: any) => ({
+          const fixtureRows = [...bestBySelection.values()].filter((row: any) => row.modelSupported && Number(row.counterMarketAnalysis?.gapPoints) > 50).map((row: any) => ({
             ...row,
             bookmakerQuotes: mapped.filter((quote: any) => quote.market === row.market && quote.selection === row.selection)
               .map((quote: any) => ({
