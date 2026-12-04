@@ -97,7 +97,7 @@ export async function POST(req: Request) {
                   else if (["2", "away", "away win"].includes(norm(label)) || norm(label) === norm(away)) modelName = "Away win (2)";
                   else if (["x", "draw", "the draw", "tie"].includes(norm(label))) modelName = "Draw (X)";
                 } else if (market.key === "double_chance") {
-                  const dc = norm(label).replace(/\\s+or\\s+/g, "/").replace(/\\s+/g, "");
+                  const dc = label.toLowerCase().replace(/\\s*(?:\\/|or)\\s*/g, "/").replace(/\\s+/g, "");
                   if (["1x", "home/draw", "draw/home"].includes(dc)) modelName = "Home or Draw (1X)";
                   else if (["x2", "draw/away", "away/draw"].includes(dc)) modelName = "Draw or Away (X2)";
                   else if (["12", "home/away", "away/home"].includes(dc)) modelName = "Home or Away (12)";
@@ -119,7 +119,7 @@ export async function POST(req: Request) {
                 if (market.key === "h2h" && modelName === "Draw (X)") continue;
                 let modelPick = modelMarkets.find((x: any) => norm(String(x.name)) === norm(modelName));
                 if (market.key === "double_chance" && !modelPick) {
-                  const parts = norm(label).replace(/\\s+or\\s+/g, "/").replace(/\\s+/g, "").split("/");
+                  const parts = label.toLowerCase().replace(/\\s*(?:\\/|or)\\s*/g, "/").replace(/\\s+/g, "").split("/");
                   const probabilities = parts.map((part: string) => {
                     const name = part === "1" || part === "home" ? "Home win (1)" : part === "x" || part === "draw" ? "Draw (X)" : part === "2" || part === "away" ? "Away win (2)" : "";
                     return Number(modelMarkets.find((x: any) => norm(String(x.name)) === norm(name))?.p || 0);
