@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 type Row = {
   id: string; date: string; home: string; away: string; selection: string; market: string;
   bookmaker: string; odds: number; modelProbability: number; bookmakerProbability: number;
+  counterSelection: string | null; counterOdds: number | null; counterModelProbability: number; counterBookmakerProbability: number | null;
   disagreement: number; expectedHome: number; expectedAway: number; expectedTotal: number;
   homeForm: string[]; awayForm: string[]; bookmakersCompared: number;
 };
@@ -87,14 +88,24 @@ export default function BasketballBoard() {
           <article key={row.id} className="sb-top-r hi stack" style={{ padding: 12, gap: 7, borderLeft: "4px solid var(--teal)", minWidth: 0 }}>
             <b>{index + 1}. {row.home} vs {row.away}</b>
             <small className="muted">{new Date(row.date).toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" })} Ghana time</small>
-            <b>{row.selection} · {row.market.toUpperCase()}</b>
-            <div className="row" style={{ flexWrap: "wrap", gap: 12, fontSize: 13 }}>
-              <span>Odds <b>{Number(row.odds).toFixed(2)}</b></span>
-              <span>Bookmaker <b>{row.bookmaker}</b></span>
-              <span>Model <b>{row.modelProbability.toFixed(1)}%</b></span>
-              <span>Market no-vig <b>{row.bookmakerProbability.toFixed(1)}%</b></span>
+            <div className="notice stack" style={{ gap: 5 }}>
+              <b>BET ON · {row.selection} · {row.market.toUpperCase()}</b>
+              <div className="row" style={{ flexWrap: "wrap", gap: 12, fontSize: 13 }}>
+                <span>Odds <b>{Number(row.odds).toFixed(2)}</b></span>
+                <span>Model <b>{row.modelProbability.toFixed(1)}%</b></span>
+                <span>Market no-vig <b>{row.bookmakerProbability.toFixed(1)}%</b></span>
+              </div>
             </div>
-            <b style={{ color: "var(--success, #16834a)" }}>Disagreement: {row.disagreement.toFixed(1)} percentage points</b>
+            <div className="notice stack" style={{ gap: 5 }}>
+              <b>COUNTER · {row.counterSelection || "Opposite outcome unavailable"}</b>
+              <div className="row" style={{ flexWrap: "wrap", gap: 12, fontSize: 13 }}>
+                <span>Counter odds <b>{row.counterOdds != null ? Number(row.counterOdds).toFixed(2) : "N/A"}</b></span>
+                <span>Model <b>{Number(row.counterModelProbability).toFixed(1)}%</b></span>
+                <span>Market no-vig <b>{row.counterBookmakerProbability != null ? Number(row.counterBookmakerProbability).toFixed(1) + "%" : "N/A"}</b></span>
+              </div>
+            </div>
+            <small className="muted">Bookmaker: {row.bookmaker}</small>
+            <b style={{ color: "var(--success, #16834a)" }}>40%+ disagreement: {row.disagreement.toFixed(1)} percentage points</b>
             <small className="muted">Estimated score: {row.home} {row.expectedHome} – {row.expectedAway} {row.away} · Total {row.expectedTotal}</small>
             <small className="muted">Recent form sample: Home [{row.homeForm.join(", ")}] · Away [{row.awayForm.join(", ")}]</small>
             <small className="muted">Compared across {row.bookmakersCompared} bookmaker(s).</small>
