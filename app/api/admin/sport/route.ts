@@ -120,6 +120,7 @@ export async function POST(req: Request) {
                   // Never treat an unknown bookmaker market as a supported value bet.
                   continue;
                 }
+                if (market.key === "h2h" && modelName === "Draw (X)") continue;
                 let modelPick = modelMarkets.find((x: any) => norm(String(x.name)) === norm(modelName));
                 const price = Number(outcome.price);
                 const implied = 100 / price;
@@ -192,7 +193,7 @@ export async function POST(req: Request) {
             const old = bestBySelection.get(k);
             if (!old || row.odds > old.odds) bestBySelection.set(k,row);
           }
-          const fixtureRows = [...bestBySelection.values()];
+          const fixtureRows = [...bestBySelection.values()].filter((row: any) => row.modelSupported && Number(row.counterMarketAnalysis?.gapPoints) > 50);
           rows.push(...fixtureRows);
           const scanDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Accra", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(f.date));
           await saveValueScanSnapshot({ board: "SPORT", scanDate, fixtureId: Number(f.id), kickoff: String(f.date), fixture: f, results: fixtureRows, diagnostics: diagnostic, provider: { fixtures: "API-Football", statistics: "API-Football", odds: "5DollarFootballAPI" } }).catch((error: any) => { diagnostic.historySaveError = error instanceof Error ? error.message : String(error); });
