@@ -85,32 +85,41 @@ export default function BasketballBoard() {
       <div className="stack" style={{ gap: 8 }}>
         <b>Above 40% disagreement · strongest pick per fixture ({rows.length})</b>
         {rows.length ? rows.map((row, index) => (
-          <article key={row.id} className="sb-top-r hi stack" style={{ padding: 12, gap: 7, borderLeft: "4px solid var(--teal)", minWidth: 0 }}>
-            <b>{index + 1}. {row.home} vs {row.away}</b>
-            <small className="muted">{new Date(row.date).toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" })} Ghana time</small>
-            <div className="notice stack" style={{ gap: 5 }}>
-              <b>BET ON · {row.selection} · {row.market.toUpperCase()}</b>
-              <div className="row" style={{ flexWrap: "wrap", gap: 12, fontSize: 13 }}>
-                <span>Odds <b>{Number(row.odds).toFixed(2)}</b></span>
-                <span>Model <b>{row.modelProbability.toFixed(1)}%</b></span>
-                <span>Market no-vig <b>{row.bookmakerProbability.toFixed(1)}%</b></span>
+          <article key={row.id} className="card stack" style={{ padding: 14, gap: 12, minWidth: 0, border: "1px solid var(--line, #d8dce5)", borderLeft: "4px solid #16a34a", borderRadius: 16, background: "var(--surface, #fff)" }}>
+            <div className="stack" style={{ gap: 5 }}>
+              <small className="muted" style={{ fontWeight: 700, letterSpacing: ".04em" }}>NBA MATCH · PICK {index + 1}</small>
+              <b style={{ fontSize: 17, lineHeight: 1.35 }}>{row.home} <span className="muted">vs</span> {row.away}</b>
+              <small className="muted">{new Date(row.date).toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" })} · Ghana time</small>
+            </div>
+            <div className="stack" style={{ gap: 8 }}>
+              <div className="notice stack" style={{ padding: 12, gap: 8, borderRadius: 12, background: "var(--surface-2, #eef8f6)", border: "1px solid rgba(22,163,74,.25)" }}>
+                <b style={{ color: "var(--success, #16834a)" }}>BET ON</b>
+                <b style={{ fontSize: 16, lineHeight: 1.35 }}>{row.selection} <span className="muted">· {row.market.toUpperCase()}</span></b>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+                  <div><small className="muted">Odds</small><b style={{ display: "block", fontSize: 18 }}>{Number(row.odds).toFixed(2)}</b></div>
+                  <div><small className="muted">Model probability</small><b style={{ display: "block", fontSize: 18 }}>{row.modelProbability.toFixed(1)}%</b></div>
+                  <div><small className="muted">Market no-vig</small><b>{row.bookmakerProbability.toFixed(1)}%</b></div>
+                  <div><small className="muted">Bookmaker</small><b>{row.bookmaker}</b></div>
+                </div>
+              </div>
+              <div className="notice stack" style={{ padding: 12, gap: 8, borderRadius: 12, background: "var(--surface-2, #f4f4f8)", border: "1px solid var(--line, #d8dce5)" }}>
+                <b>COUNTER</b>
+                <b style={{ fontSize: 16, lineHeight: 1.35 }}>{row.counterSelection || "Opposite outcome unavailable"}</b>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+                  <div><small className="muted">Counter odds</small><b style={{ display: "block", fontSize: 18 }}>{row.counterOdds != null ? Number(row.counterOdds).toFixed(2) : "N/A"}</b></div>
+                  <div><small className="muted">Model probability</small><b style={{ display: "block", fontSize: 18 }}>{Number(row.counterModelProbability).toFixed(1)}%</b></div>
+                  <div><small className="muted">Market no-vig</small><b>{row.counterBookmakerProbability != null ? Number(row.counterBookmakerProbability).toFixed(1) + "%" : "N/A"}</b></div>
+                </div>
               </div>
             </div>
-            <div className="notice stack" style={{ gap: 5 }}>
-              <b>COUNTER · {row.counterSelection || "Opposite outcome unavailable"}</b>
-              <div className="row" style={{ flexWrap: "wrap", gap: 12, fontSize: 13 }}>
-                <span>Counter odds <b>{row.counterOdds != null ? Number(row.counterOdds).toFixed(2) : "N/A"}</b></span>
-                <span>Model <b>{Number(row.counterModelProbability).toFixed(1)}%</b></span>
-                <span>Market no-vig <b>{row.counterBookmakerProbability != null ? Number(row.counterBookmakerProbability).toFixed(1) + "%" : "N/A"}</b></span>
-              </div>
+            <div className="notice stack" style={{ padding: 10, gap: 5, borderRadius: 10 }}>
+              <b style={{ color: "var(--success, #16834a)" }}>40%+ disagreement · {row.disagreement.toFixed(1)} percentage points</b>
+              <small>Estimated score: {row.home} {row.expectedHome} – {row.expectedAway} {row.away} · Total {row.expectedTotal}</small>
+              <small className="muted">Recent form · Home [{row.homeForm.join(", ")}] · Away [{row.awayForm.join(", ")}]</small>
+              <small className="muted">Compared across {row.bookmakersCompared} bookmaker(s).</small>
             </div>
-            <small className="muted">Bookmaker: {row.bookmaker}</small>
-            <b style={{ color: "var(--success, #16834a)" }}>40%+ disagreement: {row.disagreement.toFixed(1)} percentage points</b>
-            <small className="muted">Estimated score: {row.home} {row.expectedHome} – {row.expectedAway} {row.away} · Total {row.expectedTotal}</small>
-            <small className="muted">Recent form sample: Home [{row.homeForm.join(", ")}] · Away [{row.awayForm.join(", ")}]</small>
-            <small className="muted">Compared across {row.bookmakersCompared} bookmaker(s).</small>
           </article>
-        )) : !busy && <small className="muted">No qualifying above-40% picks yet. A blank result is not a prediction; check provider setup and diagnostics.</small>}
+        ))        )) : !busy && <small className="muted">No qualifying above-40% picks yet. A blank result is not a prediction; check provider setup and diagnostics.</small>}
       </div>
       {providers && <small className="muted">{providers.fixtures} · {providers.statistics} · {providers.odds}</small>}
       {diagnostics.length > 0 && <details>
