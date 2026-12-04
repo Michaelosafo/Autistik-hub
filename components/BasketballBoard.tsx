@@ -119,7 +119,7 @@ export default function BasketballBoard() {
               <small className="muted">Compared across {row.bookmakersCompared} bookmaker(s).</small>
             </div>
           </article>
-        ))        )) : !busy && <small className="muted">No qualifying above-40% picks yet. A blank result is not a prediction; check provider setup and diagnostics.</small>}
+        )) : !busy && <small className="muted">No qualifying above-40% picks yet. A blank result is not a prediction; check provider setup and diagnostics.</small>}
       </div>
       {providers && <small className="muted">{providers.fixtures} · {providers.statistics} · {providers.odds}</small>}
       {diagnostics.length > 0 && <details>
