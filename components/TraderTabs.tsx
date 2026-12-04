@@ -18,6 +18,7 @@ export const TRADER_TABS: Tab[] = [
   { href: "/admin/sport", label: "⚽ Sport", sub: "Football stats · predictions", acc: "#16a34a" },
   { href: "/admin/super", label: "🦸 Super", sub: "API-Football · independent predictions", acc: "#8b5cf6" },
   { href: "/admin/basketball", label: "🏀 Basketball", sub: "NBA stats · predictions", acc: "#f59e0b" },
+  { href: "/admin/tennis", label: "🎾 Tennis", sub: "ATP/WTA stats · odds", acc: "#14b8a6" },
 ];
 /**
  * Each chain group is ONE tab (its deploy tool). Open it and a menu inside switches between the group's tools
