@@ -80,6 +80,8 @@ export async function POST(req: Request) {
           for (const event of odds.matched || []) for (const book of event.bookmakers || []) {
             if (/exchange/i.test(String(book.title || book.key || ""))) continue;
             for (const market of book.markets || []) {
+              // SPORT value board permits straight win and double chance only.
+              if (!["h2h", "double_chance"].includes(String(market.key || ""))) continue;
               if (!market.key || !Array.isArray(market.outcomes)) continue;
               const valid = market.outcomes.filter((o: any) => Number(o.price) > 1 && Number.isFinite(Number(o.price)));
               if (valid.length < 2) continue;
@@ -91,6 +93,11 @@ export async function POST(req: Request) {
                   if (["1", "home", "home win"].includes(norm(label)) || norm(label) === norm(home)) modelName = "Home win (1)";
                   else if (["2", "away", "away win"].includes(norm(label)) || norm(label) === norm(away)) modelName = "Away win (2)";
                   else if (["x", "draw", "the draw", "tie"].includes(norm(label))) modelName = "Draw (X)";
+                } else if (market.key === "double_chance") {
+                  const dc = norm(label).replace(/\\s+or\\s+/g, "/").replace(/\\s+/g, "");
+                  if (["1x", "home/draw", "draw/home"].includes(dc)) modelName = "Home or Draw (1X)";
+                  else if (["x2", "draw/away", "away/draw"].includes(dc)) modelName = "Draw or Away (X2)";
+                  else if (["12", "home/away", "away/home"].includes(dc)) modelName = "Home or Away (12)";
                 } else if (market.key === "totals") {
                   const m = label.match(/^(over|under)\s+(\d+(?:\.\d+)?)$/i);
                   if (m) modelName = (m[1].toLowerCase() === "over" ? "Over " : "Under ") + m[2] + " goals";
@@ -118,6 +125,14 @@ export async function POST(req: Request) {
                 const implied = 100 / price;
                 const noVig = implied / overround * 100;
                 const marketTitle = market.title || (market.key === "h2h" ? "Straight win" : market.key === "totals" ? "Goals · Over/Under" : market.key === "asian_handicap" ? "Asian handicap" : String(market.key).replace(/[_-]+/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()));
+                if (market.key === "double_chance" && !modelPick) {
+                  const parts = norm(label).replace(/\\s+or\\s+/g, "/").replace(/\\s+/g, "").split("/");
+                  const probabilities = parts.map((part: string) => {
+                    const name = part === "1" || part === "home" ? "Home win (1)" : part === "x" || part === "draw" ? "Draw (X)" : part === "2" || part === "away" ? "Away win (2)" : "";
+                    return Number(modelMarkets.find((x: any) => norm(String(x.name)) === norm(name))?.p || 0);
+                  });
+                  if (probabilities.length === 2 && probabilities.every((p: number) => p > 0)) modelPick = { p: Math.min(100, probabilities.reduce((a: number, p: number) => a + p, 0)) };
+                }
                 if (!modelPick || !(Number(modelPick.p) > 0)) {
                   mapped.push({ key: String(f.id)+market.key+label+String(book.key), date: f.date, home, away, selection: label, market: marketTitle, probability: null, fairOdds: null, odds: price, bookmaker: book.title || book.key || "Bookmaker", implied, noVig, edge: null, ev: null, value: false, modelSupported: false });
                   continue;
@@ -138,6 +153,8 @@ export async function POST(req: Request) {
                     ).sort((x: any, y: any) => Number(y.p) - Number(x.p));
                     if (alternatives[0]) counterName = String(alternatives[0].name);
                   }
+                } else if (market.key === "double_chance") {
+                  counterName = "";
                 } else if (market.key === "totals") {
                   const totalMatch = modelName.match(/^(Over|Under) (\d+(?:\.\d+)?) goals$/i);
                   if (totalMatch) counterName = (totalMatch[1].toLowerCase() === "over" ? "Under " : "Over ") + totalMatch[2] + " goals";
