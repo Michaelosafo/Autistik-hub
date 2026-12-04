@@ -83,6 +83,8 @@ export async function POST(req: Request) {
           for (const event of odds.matched || []) for (const book of event.bookmakers || []) {
             if (/exchange/i.test(String(book.title || book.key || ""))) continue;
             for (const market of book.markets || []) {
+              // SUPER value board permits straight win and double chance only.
+              if (!["h2h", "double_chance"].includes(String(market.key || ""))) continue;
               if (!market.key || !Array.isArray(market.outcomes)) continue;
               const valid = market.outcomes.filter((o: any) => Number(o.price) > 1 && Number.isFinite(Number(o.price)));
               if (valid.length < 2) continue;
@@ -94,6 +96,11 @@ export async function POST(req: Request) {
                   if (["1", "home", "home win"].includes(norm(label)) || norm(label) === norm(home)) modelName = "Home win (1)";
                   else if (["2", "away", "away win"].includes(norm(label)) || norm(label) === norm(away)) modelName = "Away win (2)";
                   else if (["x", "draw", "the draw", "tie"].includes(norm(label))) modelName = "Draw (X)";
+                } else if (market.key === "double_chance") {
+                  const dc = norm(label).replace(/\\s+or\\s+/g, "/").replace(/\\s+/g, "");
+                  if (["1x", "home/draw", "draw/home"].includes(dc)) modelName = "Home or Draw (1X)";
+                  else if (["x2", "draw/away", "away/draw"].includes(dc)) modelName = "Draw or Away (X2)";
+                  else if (["12", "home/away", "away/home"].includes(dc)) modelName = "Home or Away (12)";
                 } else if (market.key === "totals") {
                   const m = label.match(/^(over|under)\s+(\d+(?:\.\d+)?)$/i);
                   if (m) modelName = (m[1].toLowerCase() === "over" ? "Over " : "Under ") + m[2] + " goals";
@@ -110,8 +117,16 @@ export async function POST(req: Request) {
                   }
                 }
                 let modelPick = modelMarkets.find((x: any) => norm(String(x.name)) === norm(modelName));
+                if (market.key === "double_chance" && !modelPick) {
+                  const parts = norm(label).replace(/\\s+or\\s+/g, "/").replace(/\\s+/g, "").split("/");
+                  const probabilities = parts.map((part: string) => {
+                    const name = part === "1" || part === "home" ? "Home win (1)" : part === "x" || part === "draw" ? "Draw (X)" : part === "2" || part === "away" ? "Away win (2)" : "";
+                    return Number(modelMarkets.find((x: any) => norm(String(x.name)) === norm(name))?.p || 0);
+                  });
+                  if (probabilities.length === 2 && probabilities.every((p: number) => p > 0)) modelPick = { p: Math.min(100, probabilities.reduce((a: number, p: number) => a + p, 0)) };
+                }
                 
-                if (!["h2h", "totals", "asian_handicap"].includes(market.key)) continue;
+                if (!["h2h", "double_chance"].includes(market.key)) continue;
                 const price = Number(outcome.price);
                 const implied = 100 / price;
                 const noVig = implied / overround * 100;
