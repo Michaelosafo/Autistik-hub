@@ -266,11 +266,34 @@ export async function scanBasketball() {
             if (probability == null) continue;
             const noVig = (100 / price) / overround * 100;
             const gap = Math.abs(probability - noVig);
+            // Pair every NBA selection with its opposing outcome so the board
+            // displays both the model's pick and the counter-bet, like SPORT.
+            let counterOutcome: any = null;
+            if (market.key === "h2h") {
+              counterOutcome = outcomes.find((o: any) => clean(String(o.name || "")) !== clean(selection));
+            } else if (market.key === "spreads") {
+              counterOutcome = outcomes.find((o: any) =>
+                clean(String(o.name || "")) !== clean(selection.replace(/\\s[+-]?\\d+(?:\\.\\d+)?$/, "")) &&
+                Math.abs(Number(o.point) + Number(outcome.point)) < 0.001
+              );
+            } else if (market.key === "totals") {
+              counterOutcome = outcomes.find((o: any) =>
+                /^over$/i.test(selection) ? /^under$/i.test(String(o.name || "")) : /^over$/i.test(String(o.name || ""))
+              );
+            }
+            const counterProbability = Math.max(0, Math.min(100, 100 - probability));
             candidates.push({
               fixtureId: String(fixture.id), date, home, away, selection, market: market.key,
               bookmaker: String(book.title || book.key || "Bookmaker"), odds: price,
               modelProbability: +probability.toFixed(1), bookmakerProbability: +noVig.toFixed(1),
-              disagreement: +gap.toFixed(1), expectedHome: model.expectedHome, expectedAway: model.expectedAway,
+              disagreement: +gap.toFixed(1),
+              counterSelection: counterOutcome ? (market.key === "spreads"
+                ? String(counterOutcome.name) + " " + (Number(counterOutcome.point) > 0 ? "+" : "") + Number(counterOutcome.point)
+                : market.key === "totals" ? String(counterOutcome.name) + " " + Number(counterOutcome.point) : String(counterOutcome.name)) : null,
+              counterOdds: counterOutcome ? Number(counterOutcome.price) : null,
+              counterModelProbability: +counterProbability.toFixed(1),
+              counterBookmakerProbability: counterOutcome ? +(((100 / Number(counterOutcome.price)) / overround) * 100).toFixed(1) : null,
+              expectedHome: model.expectedHome, expectedAway: model.expectedAway,
               expectedTotal: model.expectedTotal, homeForm: model.homeForm, awayForm: model.awayForm,
               bookmakersCompared: books.length
             });
