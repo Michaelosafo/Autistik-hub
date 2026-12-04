@@ -298,10 +298,7 @@ export default function ValueBets({ endpoint }: Props) {
     .map(([key,group])=>({key,...group,items:group.items.sort((a:any,b:any)=>b.gapPoints-a.gapPoints)}))
     .map((group:any)=>({...group,maxGap:Number(group.items[0]?.gapPoints||0)}));
   const disagreementSections=[
-    {key:"under20",title:"Disagreement below 20%",description:"Smaller price disagreements · under 20 percentage points",min:0,max:20},
-    {key:"20to30",title:"Disagreement 20%–29.9%",description:"Moderate price disagreements · 20 to under 30 percentage points",min:20,max:30},
-    {key:"30to40",title:"Disagreement 30%–39.9%",description:"Strong price disagreements · 30 to under 40 percentage points",min:30,max:40},
-    {key:"40plus",title:"Disagreement 40% and above",description:"Largest price disagreements · 40 percentage points or more",min:40,max:Infinity}
+    {key:"50plus",title:"Disagreement above 50%",description:"Only strong price disagreements · strictly greater than 50 percentage points",min:50.000001,max:Infinity}
   ].map((section:any)=>({
     ...section,
     // Show only the single strongest counter-outcome per fixture.
@@ -500,12 +497,9 @@ export default function ValueBets({ endpoint }: Props) {
           <label htmlFor="super-disagreement-filter" style={{fontWeight:700}}>Choose disagreement range</label>
           <select id="super-disagreement-filter" value={selectedDisagreementBand} onChange={(event)=>setSelectedDisagreementBand(event.target.value)} style={{width:"100%",minHeight:48,padding:"10px 12px",borderRadius:10,border:"1px solid var(--border, #cbd5e1)",background:"var(--card, #fff)",color:"inherit",fontSize:15}}>
             <option value="all">All disagreement ranges</option>
-            <option value="under20">Below 20%</option>
-            <option value="20to30">20% to below 30%</option>
-            <option value="30to40">30% to below 40%</option>
-            <option value="40plus">Above 40%</option>
+            <option value="50plus">Above 50%</option>
           </select>
-          <small className="muted">Each match appears once, using only its single highest-disagreement counter-outcome. A match appears in a range only when that strongest disagreement falls inside the selected range.</small>
+          <small className="muted">Only matches with disagreement strictly above 50% appear. Each match is shown once, using its strongest counter-outcome.</small>
         </div>
         {disagreementSections.filter((section:any)=>selectedDisagreementBand==="all"||section.key===selectedDisagreementBand).map((section:any)=><section key={section.key} className="stack">
           <b>{section.title} ({section.groups.length})</b>
