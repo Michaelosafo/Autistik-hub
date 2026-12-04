@@ -58,7 +58,7 @@ export default function BasketballBoard() {
       <div className="stack" style={{ gap: 4 }}>
         <b>🏀 BASKETBALL · NBA ONLY</b>
         <small className="muted">Fixtures/statistics: API Ninjas · Odds: HoopsAPI · up to five bookmakers</small>
-        <small className="muted">One strongest disagreement selection per match. Only Above 40% disagreement is displayed.</small>
+        <small className="muted">One strongest disagreement selection per match. Only matches with disagreement above 40% are displayed; each match shows its actual disagreement percentage.</small>
       </div>
       <div className="notice stack" style={{ gap: 5 }}>
         <b>Provider connection</b>
@@ -113,7 +113,7 @@ export default function BasketballBoard() {
               </div>
             </div>
             <div className="notice stack" style={{ padding: 10, gap: 5, borderRadius: 10 }}>
-              <b style={{ color: "var(--success, #16834a)" }}>40%+ disagreement · {row.disagreement.toFixed(1)} percentage points</b>
+              <b style={{ color: "var(--success, #16834a)" }}>Disagreement: {row.disagreement.toFixed(1)}%</b>
               <small>Estimated score: {row.home} {row.expectedHome} – {row.expectedAway} {row.away} · Total {row.expectedTotal}</small>
               <small className="muted">Recent form · Home [{row.homeForm.join(", ")}] · Away [{row.awayForm.join(", ")}]</small>
               <small className="muted">Compared across {row.bookmakersCompared} bookmaker(s).</small>
