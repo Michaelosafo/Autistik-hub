@@ -208,7 +208,7 @@ export default function DailyValueBets() {
       <div className="notice stack" style={{fontSize:13,gap:4}}>
         <b>Autistik outcome estimate</b>
         <span>Estimated chance: <b>{chance.toFixed(1)}%</b> · chance it does not land: <b>{(100-chance).toFixed(1)}%</b></span>
-        <span>Odds edge: <b>{Number(row.edge||0).toFixed(1)} percentage points</b></span>
+        <span>Odds edge: <b>{Number(row.edge||0).toFixed(1)} percentage points</b></span>\n        <span>Disagreement: <b>{Number(row.counterMarketAnalysis?.gapPoints||0).toFixed(1)}%</b></span>
         <span>{odds>fair?"Bookmaker price is above Autistik fair odds.":odds<fair?"Bookmaker price is below Autistik fair odds.":"Bookmaker price matches Autistik fair odds."}</span>
       </div>
     </div>;
