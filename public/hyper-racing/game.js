@@ -305,7 +305,20 @@ function openMenuPanel(panelId) {
   const panel = document.getElementById(panelId);
   if (panel) panel.style.display = 'block';
 }
-function showGarage() { openMenuPanel('garagePanel'); }
+function showGarage() {
+  // Rebuild the garage every time it opens so the choices never depend on
+  // an earlier page-load render or on optional 3D thumbnail assets.
+  renderCarChoices();
+  const list = document.getElementById('carList');
+  if (list) {
+    list.style.display = 'grid';
+    list.style.visibility = 'visible';
+    list.style.opacity = '1';
+  }
+  const hero = document.getElementById('selectedCarPreview');
+  if (hero) hero.style.display = 'flex';
+  openMenuPanel('garagePanel');
+}
 function showParks() { openMenuPanel('parksPanel'); }
 function showMultiplayer() { openMenuPanel('multiPanel'); }
 function showSettings() { openMenuPanel('settingsPanel'); }
