@@ -187,12 +187,12 @@ export default function SportBoard() {
     if (!selectedLeague || !selectedLeagueFixtures.length || leagueScanBusy) return;
     await scanLeagueFixtures(selectedLeagueFixtures, selectedLeague);
   }
-  async function scanDateMatches(fixtures: any[], dateToScan: string) {
-    setDailyValueRows([]); setDailyScanDiagnostics([]); setDailyScanError("");
+  async function scanDateMatches(fixtures: any[], dateToScan: string, priorRows: any[] = [], priorDiagnostics: any[] = []) {
+    setDailyValueRows(priorRows); setDailyScanDiagnostics(priorDiagnostics); setDailyScanError("");
     if (!fixtures.length) return;
     setDailyScanBusy(true);
-    const allRows: any[] = [];
-    const allDiagnostics: any[] = [];
+    const allRows: any[] = [...priorRows];
+    const allDiagnostics: any[] = [...priorDiagnostics];
     try {
       // Larger bounded batches reduce hundreds of sequential browser requests.
       // The API route accepts up to 20 fixtures; use 10 to keep request duration manageable.
@@ -253,7 +253,7 @@ export default function SportBoard() {
       else if (liveMatches.length) {
         // Rescan current fixtures so newly added matches are included. The server
         // skips fixtures whose kickoff has passed and preserves their saved snapshots.
-        void scanDateMatches(liveMatches, dateToLoad);
+        void scanDateMatches(liveMatches, dateToLoad, savedRows, savedDiagnostics);
       }
     } catch (e) { setDateMatchesError((e as Error).message); }
     finally { setDateMatchesBusy(false); }
