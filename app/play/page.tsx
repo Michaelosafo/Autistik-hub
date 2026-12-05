@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-export const metadata = { title: "Tik Play · AUTISTIK games", description: "All AUTISTIK games in one place: Hyper Racing, Roll the Dice and free-chip Dice." };
+export const metadata = { title: "Tik Play · AUTISTIK games", description: "All AUTISTIK games in one place: Hyperfocus GP, Roll the Dice and free-chip Dice." };
 
 /** Tik Play: the collection of AUTISTIK games. Add a game here (and to the Tik Play menu in AppShell) to list it. */
 const GAMES: { href: string; emoji: string; name: string; tag: string; about: string; color: string }[] = [
-  { href: "/hyper-racing/index.html", emoji: "🏎️", name: "Autistik Hyper Racing", tag: "High-energy 3D racing", about: "Open the blue racing menu, choose your car and track, then start racing.", color: "#EA580C" },
+  { href: "/hyperfocus", emoji: "🏎️", name: "Hyperfocus GP", tag: "New 3D racing game", about: "Open the new racing game directly, accept the terms, choose your race mode and start.", color: "#EA580C" },
   { href: "/roll", emoji: "🎲", name: "Roll the Dice", tag: "Real AUTISTIK · 18+", about: "Hold $10 of AUTISTIK, put $0.50 in the pot, roll two dice: the highest roll takes it all.", color: "#F0B90B" },
   { href: "/tik-mario/index.html", emoji: "🕹️", name: "Tik Mario", tag: "Retro AUTISTIK platform adventure", about: "Run, jump, collect coins and explore pixel worlds with the AUTISTIK mascot.", color: "#65A83D" },
   { href: "/dice", emoji: "🎯", name: "Dice", tag: "Free chips · no money", about: "Put free play chips in the pot every 30 seconds. Highest roll wins the chips.", color: "#7C3AED" },
