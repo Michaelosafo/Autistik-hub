@@ -39,6 +39,7 @@ export default async function AdminPage() {
       <Link href="/admin/sport" className="notice" style={{ display: "block", fontWeight: 800 }}>⚽ Sport (only you): compare two teams' stats and predict the match →</Link>
       <Link href="/admin/sport/value-bets" className="notice" style={{ display: "block", fontWeight: 800 }}>📈 Sport Daily Value Bets (only you): upcoming fixtures, bookmaker odds, fair odds, model probability and positive-EV shortlist →</Link>
       <Link href="/admin/basketball" className="notice" style={{ display: "block", fontWeight: 800 }}>🏀 Basketball (only you): NBA statistics, The Odds API prices and strongest 40%+ disagreement pick per match →</Link>
+      <Link href="/admin/baby-basket" className="notice" style={{ display: "block", fontWeight: 800 }}>🍼 Baby Basket (only you): separate NBA predictions using API-Sports stats and The Odds API odds, 50%+ disagreement →</Link>
       <Link href="/admin/tennis" className="notice" style={{ display: "block", fontWeight: 800 }}>🎾 Tennis (only you): ATP/WTA fixtures, head-to-head statistics, bookmaker odds and 40%+ model disagreement scanner →</Link>
       <Link href="/admin/hockey" className="notice" style={{ display: "block", fontWeight: 800 }}>🏒 Hockey (only you): NHL fixtures, team statistics, bookmaker odds and disagreement scanner →</Link>
       <Link href="/admin/super" className="notice" style={{ display: "block", fontWeight: 800 }}>🦸 Super (only you): independent API-Football-powered match predictions and accuracy tracking →</Link>
