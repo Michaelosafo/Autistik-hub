@@ -299,8 +299,13 @@ function setVolume() {
 // One synchronous acceptance handler for inline taps and delegated mobile clicks.
 function showFullTerms() { window.location.href = '/terms'; }
 function openMenuPanel(panelId) {
+  // Panels live INSIDE #mainMenu. Never hide their parent when opening one.
   const menu = document.getElementById('mainMenu');
-  if (menu) menu.style.display = 'none';
+  if (menu) menu.style.display = 'block';
+  const heading = menu && menu.querySelector('h1');
+  const nav = menu && menu.querySelector('.menu-actions');
+  if (heading) heading.style.display = 'none';
+  if (nav) nav.style.display = 'none';
   document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
   const panel = document.getElementById(panelId);
   if (panel) panel.style.display = 'block';
@@ -325,7 +330,13 @@ function showSettings() { openMenuPanel('settingsPanel'); }
 function closePanel() {
   document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
   const menu = document.getElementById('mainMenu');
-  if (menu && document.getElementById('hud').style.display !== 'block') menu.style.display = 'block';
+  if (menu && document.getElementById('hud').style.display !== 'block') {
+    menu.style.display = 'block';
+    const heading = menu.querySelector('h1');
+    const nav = menu.querySelector('.menu-actions');
+    if (heading) heading.style.display = '';
+    if (nav) nav.style.display = '';
+  }
 }
 function carSilhouette(color,variant) {
   const roof=variant==='buggy'?22:variant==='wedge'?11:16;
