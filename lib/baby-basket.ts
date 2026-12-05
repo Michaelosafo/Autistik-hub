@@ -12,15 +12,23 @@ const seasonFor = (d = new Date()) => d.getUTCMonth() >= 8 ? d.getUTCFullYear() 
 const clean = (s: any) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 
 async function apiBasketball(path: string) {
-  const key = process.env.BABY_BASKET_API_KEY || process.env.API_BASKETBALL_KEY || process.env.API_SPORTS_BASKETBALL_KEY;
-  if (!key) throw new Error("Add BABY_BASKET_API_KEY to Vercel Production (API-Sports API-Basketball key).");
+  // Prefer a dedicated direct API-Sports key. If the project only has its shared
+  // RapidAPI key, use API-Basketball's RapidAPI host and required headers.
+  const directKey = process.env.BABY_BASKET_API_KEY || process.env.API_BASKETBALL_KEY || process.env.API_SPORTS_BASKETBALL_KEY;
+  const rapidKey = process.env.RAPIDAPI_KEY;
+  if (!directKey && !rapidKey) throw new Error("Add BABY_BASKET_API_KEY (direct API-Sports) or configure RAPIDAPI_KEY with an API-Basketball subscription in Vercel Production.");
   const hit = cache.get("api:" + path);
   if (hit && hit.until > Date.now()) return hit.value;
-  const response = await fetch(BASE + path, { headers: { "x-apisports-key": key, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  const usingRapidApi = !directKey && !!rapidKey;
+  const url = usingRapidApi ? "https://api-basketball.p.rapidapi.com" + path : BASE + path;
+  const headers: Record<string,string> = directKey
+    ? { "x-apisports-key": directKey, Accept: "application/json" }
+    : { "x-rapidapi-key": rapidKey!, "x-rapidapi-host": "api-basketball.p.rapidapi.com", Accept: "application/json" };
+  const response = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const data: any = await response.json().catch(() => ({}));
   if (!response.ok || !Array.isArray(data?.response) || (Array.isArray(data?.errors) && data.errors.length)) {
     const detail = Array.isArray(data?.errors) ? JSON.stringify(data.errors) : data?.message || response.statusText;
-    throw new Error("API-Sports Basketball (" + response.status + "): " + String(detail).slice(0, 220));
+    throw new Error("API-Basketball (" + (usingRapidApi ? "RapidAPI " : "API-Sports ") + response.status + "): " + String(detail).slice(0, 220));
   }
   cache.set("api:" + path, { until: Date.now() + TTL, value: data.response });
   return data.response;
@@ -66,7 +74,7 @@ function eventMatch(e:any,g:any) {
 }
 export async function getBabyBasketStatus() {
   return {
-    statsKeyConfigured: !!(process.env.BABY_BASKET_API_KEY || process.env.API_BASKETBALL_KEY || process.env.API_SPORTS_BASKETBALL_KEY),
+    statsKeyConfigured: !!(process.env.BABY_BASKET_API_KEY || process.env.API_BASKETBALL_KEY || process.env.API_SPORTS_BASKETBALL_KEY || process.env.RAPIDAPI_KEY),
     oddsKeyConfigured: !!(process.env.BABY_BASKET_ODDS_API_KEY || process.env.THE_ODDS_API_KEY || process.env.ODDS_API_KEY),
     fixturesProvider:"API-Sports · API-Basketball · NBA",
     statisticsProvider:"API-Sports · last five completed team games",
