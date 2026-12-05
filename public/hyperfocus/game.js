@@ -2431,9 +2431,16 @@ function launchGame(){
   readNick();
   saveLook();
   $('#launchOv').hidden=true;
-  if(flow==='friends'){
+  if(flow==='freeplay'){
     $('#homeOv').hidden=true;
     soloOffline();
+    return;
+  }
+  if(flow==='multiplayer'){
+    wizHome();
+    const friendsPanel=$('#hfFriends'),tracksPanel=$('#hfTracks');
+    if(friendsPanel)friendsPanel.hidden=false;
+    if(tracksPanel)tracksPanel.hidden=true;
     return;
   }
   // Paid and real-token races still need their wallet/token confirmation steps.
@@ -2443,7 +2450,7 @@ function launchGame(){
   wizShow((FLOWS[flow]||FLOWS.friends)[0]);
 }
 /* the race type chosen on the page (Free play, Win $AUTISTIK, Real token race): PLAY GAME goes straight into it */
-function pickedFlow(){let f='friends';try{f=localStorage.getItem('hf-flow')||'friends';}catch(e){}const b=document.querySelector('#modeChips [data-flow="'+f+'"]');return b&&getComputedStyle(b).display!=='none'&&FLOWS[f]?f:'friends';}
+function pickedFlow(){let f='freeplay';try{f=localStorage.getItem('hf-flow')||'freeplay';}catch(e){}if(f==='friends')f='freeplay';const b=document.querySelector('#modeChips [data-flow="'+f+'"]');return b&&getComputedStyle(b).display!=='none'&&['freeplay','paid','real','multiplayer'].includes(f)?f:'freeplay';}
 (function(){const row=$('#modeChips');if(!row)return;const show=()=>{const f=pickedFlow();row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.flow===f)));};
   row.querySelectorAll('button').forEach(b=>b.onclick=()=>{try{localStorage.setItem('hf-flow',b.dataset.flow);}catch(e){}show();});show();})();
 $('#bExit').onclick=exitImmersive;
